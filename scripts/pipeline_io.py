@@ -10,6 +10,7 @@ downstream).
 """
 
 import os
+import re
 
 import pandas as pd
 
@@ -91,10 +92,24 @@ def apply_grade_scores(items, reviews):
         # Downstream keeps only the first genre; prefer the specific one
         # ("Literary", "History") over the broad Fiction / Non-Fiction.
         broad = {'Fiction', 'Non-Fiction'}
-        def reorder(g):
-            parts = [p.strip() for p in str(g).split(',') if p.strip()] if pd.notna(g) else []
-            return ', '.join([p for p in parts if p not in broad] + [p for p in parts if p in broad])
-        items['genre'] = items['genre'].apply(reorder).replace('', pd.NA)
+        def split(g):
+            if pd.isna(g):
+                return []
+            # Book Marks' "Mystery, Crime, & Thriller" is one genre with commas
+            g = str(g).replace('Mystery, Crime, & Thriller', 'Mystery/Crime/Thriller')
+            # Drop editorial labels that aren't genres ("Lithub", "Award
+            # Winners", "2018 Film & TV Adaptations", "Spooktacular Reads")
+            parts = [p.strip() for p in g.split(',') if p.strip()
+                     and not re.search(r'\d|Lithub|Award Winners|Spooktacular', p.strip())]
+            return ['Literature in Translation' if p == 'Lit in Translation' else p for p in parts]
+        parts = items['genre'].apply(split)
+        # Broad form for the Fiction / Nonfiction / Poetry filter, from Book
+        # Marks' own tags; a book with several tags is listed under each
+        items['form'] = parts.apply(lambda ps: ', '.join(
+            f for f, tag in (('Fiction', 'Fiction'), ('Nonfiction', 'Non-Fiction'), ('Poetry', 'Poetry'))
+            if tag in ps)).replace('', pd.NA)
+        items['genre'] = parts.apply(lambda ps: ', '.join(
+            [p for p in ps if p not in broad] + [p for p in ps if p in broad])).replace('', pd.NA)
     return items, reviews
 
 

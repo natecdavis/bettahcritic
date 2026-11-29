@@ -425,6 +425,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('recent');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('all');
+  const [selectedForm, setSelectedForm] = useState('all');
   const [yearRange, setYearRange] = useState({ min: '', max: '' });
   const [sortBy, setSortBy] = useState('adjusted_score');
   const [sortOrder, setSortOrder] = useState('desc');
@@ -449,6 +450,7 @@ export default function App() {
     setCategory(key);
     if (activeTab === 'shows') setActiveTab('all');
     setSelectedGenre('all');
+    setSelectedForm('all');
     setSearchQuery('');
     setYearRange({ min: '', max: '' });
   };
@@ -477,6 +479,11 @@ export default function App() {
       list = list.filter(m => m.genre === selectedGenre);
     }
 
+    // Books only: Book Marks' Fiction / Nonfiction / Poetry tags (a book can have several)
+    if (selectedForm !== 'all') {
+      list = list.filter(m => m.form?.split(', ').includes(selectedForm));
+    }
+
     if (activeTab === 'all') {
       if (yearRange.min) list = list.filter(m => m.year >= parseInt(yearRange.min));
       if (yearRange.max) list = list.filter(m => m.year <= parseInt(yearRange.max));
@@ -498,7 +505,7 @@ export default function App() {
     });
 
     return list;
-  }, [showsMode, shows, activeTab, recentItems, items, searchQuery, selectedGenre, yearRange, sortBy, sortOrder]);
+  }, [showsMode, shows, activeTab, recentItems, items, searchQuery, selectedGenre, selectedForm, yearRange, sortBy, sortOrder]);
 
   const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
   const paginatedItems = useMemo(() => {
@@ -508,7 +515,7 @@ export default function App() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [category, activeTab, searchQuery, selectedGenre, yearRange, sortBy, sortOrder]);
+  }, [category, activeTab, searchQuery, selectedGenre, selectedForm, yearRange, sortBy, sortOrder]);
 
   const toggleSort = (field) => {
     if (sortBy === field) setSortOrder(o => o === 'asc' ? 'desc' : 'asc');
@@ -615,6 +622,20 @@ export default function App() {
             >
               {genres.map(g => <option key={g} value={g}>{g === 'all' ? 'All Genres' : g}</option>)}
             </select>
+
+            {category === 'books' && (
+              <select
+                value={selectedForm}
+                onChange={e => setSelectedForm(e.target.value)}
+                aria-label="Fiction or nonfiction"
+                className="border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">Fiction &amp; Nonfiction</option>
+                <option value="Fiction">Fiction</option>
+                <option value="Nonfiction">Nonfiction</option>
+                <option value="Poetry">Poetry</option>
+              </select>
+            )}
 
             {activeTab !== 'recent' && (
               <div className="flex items-center gap-2">

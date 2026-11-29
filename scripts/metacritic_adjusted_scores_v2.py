@@ -393,7 +393,7 @@ def process_all_movies(
     results_df = pd.DataFrame({
         'movie_slug': results['movie_slug'],
         'title': results['title'],
-        **{c: results[c] for c in ('subtitle', 'url') if c in results.columns},
+        **{c: results[c] for c in ('subtitle', 'url', 'form') if c in results.columns},
         'release_date': results['release_date'],
         'genre': results['genre'].apply(lambda g: str(g).split(',')[0].strip()),
         'raw_score': raw,
