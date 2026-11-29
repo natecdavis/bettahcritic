@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Search, TrendingUp, TrendingDown, Calendar, Film, Tv, Gamepad2, Music, Tag,
+  Search, TrendingUp, TrendingDown, Calendar, Film, Tv, Gamepad2, Music, BookOpen, Tag,
   ChevronDown, ChevronUp, Star, BarChart3, ChevronLeft, ChevronRight, Loader, ExternalLink,
 } from 'lucide-react';
 
@@ -23,15 +23,25 @@ const CATEGORIES = {
     label: 'Music', icon: Music, noun: 'albums', recentTab: 'New Releases', allTab: 'All Albums',
     recentDays: 60, forwardDays: 7,
   },
+  // Books come from Book Marks (bookmarks.reviews), not Metacritic. Books are
+  // reviewed over months, so the recent window is longer.
+  books: {
+    label: 'Books', icon: BookOpen, noun: 'books', recentTab: 'New Releases', allTab: 'All Books',
+    recentDays: 120, forwardDays: 14, siteBase: 'https://bookmarks.reviews', sourceName: 'Book Marks',
+  },
 };
 const CATEGORY_KEYS = Object.keys(CATEGORIES);
 
 // Metacritic's color bands (green / yellow / red). Games use stricter cutoffs
 // (75+ / 50-74 / 0-49) than movies, TV and music (61+ / 40-60 / 0-39).
+// Books have their own (75+ / 58-74 / 0-57): Book Marks grades map to
+// Rave 88 / Positive 80 / Mixed 67 / Pan 49, so the cutoffs sit midway between
+// Positive and Mixed and between Mixed and Pan; an all-Mixed book is yellow.
 // Thresholds sit at .5 so fractional adjusted scores color like their rounded value.
 const SCORE_BANDS = {
   default: { green: 60.5, yellow: 39.5 },
   games: { green: 74.5, yellow: 49.5 },
+  books: { green: 74.5, yellow: 57.5 },
 };
 
 const scoreBand = (score, category) => {
@@ -49,7 +59,7 @@ const getScoreTextColor = (score, category) =>
 
 const metacriticUrl = (item, category) => {
   const path = item.url || CATEGORIES[category].metacriticPath?.(item);
-  return path ? `https://www.metacritic.com${path}` : null;
+  return path ? `${CATEGORIES[category].siteBase || 'https://www.metacritic.com'}${path}` : null;
 };
 
 const ScoreBadge = ({ score, category, size = 'md' }) => {
@@ -62,6 +72,8 @@ const ScoreBadge = ({ score, category, size = 'md' }) => {
 };
 
 const AdjustmentBadge = ({ adjustment }) => {
+  // null when an item couldn't be adjusted (e.g. a book with no publication date)
+  if (adjustment == null) return <span className="text-sm text-gray-400">—</span>;
   const isPositive = adjustment > 0;
   return (
     <div className={`flex items-center gap-1 text-sm ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
@@ -371,7 +383,7 @@ const Methodology = ({ category, metadata }) => {
     <div className="mt-8 bg-blue-50 rounded-xl p-5 border border-blue-100">
       <h3 className="font-semibold text-blue-900 mb-2">How Adjusted Scores Work ({cfg.label})</h3>
       <p className="text-sm text-blue-800">
-        Raw Metacritic scores can be biased by which critics happen to review something. Adjusted scores
+        Raw {cfg.sourceName || 'Metacritic'} scores can be biased by which critics happen to review something. Adjusted scores
         account for {outletOnly ? 'each publication’s' : 'individual critic and publication'} tendencies
         and apply Bayesian shrinkage for {cfg.noun} with few reviews.
       </p>
@@ -392,6 +404,9 @@ const Methodology = ({ category, metadata }) => {
               ? <>publications tend to skip {cfg.noun} they would rate poorly{sel?.pooled_odds_ratio_per_10pts ? ` (each +10 points of consensus raises the odds of coverage ${sel.pooled_odds_ratio_per_10pts.toFixed(2)}×)` : ''}, so thinly reviewed {cfg.noun} are shrunk toward a lower prior</>
               : <>no evidence that publications skip {cfg.noun} they dislike, so all {cfg.noun} share one prior</>}
           </li>
+        )}
+        {category === 'books' && (
+          <li>• <strong>Books source:</strong> Reviews come from Book Marks (Literary Hub), which grades each review Rave, Positive, Mixed or Pan rather than giving a number. {model.grade_scores ? <>Grades are converted to {Object.entries(model.grade_scores).map(([g, v]) => `${g} = ${v}`).join(', ')}{model.grade_scores_note ? ` (${model.grade_scores_note})` : ''}.</> : 'Grades are converted to numbers before adjusting.'} “Raw” is the plain average of the converted grades. Book Marks lists a book once at least three outlets have reviewed it</li>
         )}
         {category === 'tv' && (
           <li>• <strong>Shows tab:</strong> A show’s score averages its seasons, each counting equally. A season with few reviews is pulled toward the show’s other seasons before the overall average, since seasons of the same show tend to score alike. Seasons with too few reviews for Metacritic to score (under 4) still count this way. “Raw” is Metacritic’s show score: its scored seasons weighted by review count. “Best” is the top Metacritic-scored season. Seasons Metacritic lists without any critic reviews can’t be scored; for those shows the season count reads e.g. “1 of 4 seasons reviewed”</li>
@@ -586,7 +601,7 @@ export default function App() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
               <input
                 type="text"
-                placeholder={category === 'music' ? 'Search albums or artists...' : `Search ${noun}...`}
+                placeholder={category === 'music' ? 'Search albums or artists...' : category === 'books' ? 'Search books or authors...' : `Search ${noun}...`}
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -725,7 +740,7 @@ export default function App() {
 
       <footer className="bg-white border-t border-gray-200 mt-12">
         <div className="max-w-5xl mx-auto px-4 py-6 text-center text-sm text-gray-500">
-          <p>Data sourced from Metacritic. Adjusted scores are for informational purposes.</p>
+          <p>Data sourced from {cfg.sourceName || 'Metacritic'}. Adjusted scores are for informational purposes.</p>
           <p className="mt-1">Methodology: Hierarchical critic effects with Bayesian shrinkage.</p>
         </div>
       </footer>

@@ -1,5 +1,5 @@
 {
-  "_comment": "Per-category pipeline settings, read by scripts/daily_update.py. coverage_prior turns on the file-drawer correction (shrink toward a prior mean that depends on review count); it is set from the evidence in scripts/analyze_categories.py, not by default. max_review_lag_days re-dates bulk-imported reviews to the release date for effect lookups. exclude_release_types (music) drops reissues/deluxe editions/box sets, compilations and archival releases, as classified by scripts/release_types.py plus config/music_release_overrides.csv. show_aggregates (tv) also writes per-show scores (scripts/tv_show_scores.py) for the Shows tab. include_unscored (tv) also scores reviewed seasons Metacritic has not scored, for show aggregates only.",
+  "_comment": "Per-category pipeline settings, read by scripts/daily_update.py. coverage_prior turns on the file-drawer correction (shrink toward a prior mean that depends on review count); it is set from the evidence in scripts/analyze_categories.py, not by default. max_review_lag_days re-dates bulk-imported reviews to the release date for effect lookups. exclude_release_types (music) drops reissues/deluxe editions/box sets, compilations and archival releases, as classified by scripts/release_types.py plus config/music_release_overrides.csv. show_aggregates (tv) also writes per-show scores (scripts/tv_show_scores.py) for the Shows tab. include_unscored (tv) also scores reviewed seasons Metacritic has not scored, for show aggregates only. grade_scores (books) converts Book Marks' Rave/Positive/Mixed/Pan grades to 0-100 scores; see scripts/book_grade_calibration.py.",
   "movies": {
     "label": "Movies",
     "data_root": "data",
@@ -34,5 +34,19 @@
       "compilation",
       "archival"
     ]
+  },
+  "books": {
+    "label": "Books",
+    "data_root": "data/books",
+    "items_file": "items.csv",
+    "coverage_prior": false,
+    "max_review_lag_days": null,
+    "grade_scores": {
+      "Rave": 88,
+      "Positive": 80,
+      "Mixed": 67,
+      "Pan": 49
+    },
+    "grade_scores_note": "each is the average rating, on a 0-100 scale, that outlets publishing their own star or letter grades (The Independent, The Arts Desk, The Complete Review) gave reviews Book Marks graded that way, weighting each outlet equally; 243 reviews, of which only 5 Pans"
   }
 }

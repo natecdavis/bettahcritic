@@ -236,5 +236,5 @@ MIT License - feel free to use this for your own projects!
 
 ## Credits
 
-- Data sourced from [Metacritic](https://www.metacritic.com)
+- Data sourced from [Metacritic](https://www.metacritic.com); book reviews from [Book Marks](https://bookmarks.reviews) (Literary Hub)
 - Methodology inspired by Bayesian hierarchical models and James-Stein estimation

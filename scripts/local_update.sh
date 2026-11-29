@@ -37,6 +37,20 @@ for category in tv games music; do
   fi
 done
 
+# ---- Books ----------------------------------------------------------------
+# From Book Marks (bookmarks.reviews), not Metacritic. The incremental scrape
+# reads the sitemaps and refetches books that are new or updated since we
+# last saw them, at Book Marks' robots.txt crawl delay (10s per request).
+echo ""
+echo "==== books ===="
+if python scripts/scrape_books.py --mode incremental \
+   && python scripts/daily_update.py --category books --webapp-dir ./public/data \
+        --scripts-dir ./scripts --skip-fetch; then
+  echo "books updated"
+else
+  echo "WARNING: books update failed; its previous data stays live"
+fi
+
 # Commit and push
 git add public/data/
 if git diff --staged --quiet; then

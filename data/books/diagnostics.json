@@ -1,0 +1,229 @@
+{
+  "category": "books",
+  "generated": "2026-11-28T18:52:29",
+  "summary": {
+    "n_items": 17446,
+    "n_reviews": 121571,
+    "median_reviews_per_item": 6.0,
+    "share_reviews_named_critic": 0.7756784101471568,
+    "n_outlets": 1911,
+    "outlet_variance_explained": 0.023745070468478402,
+    "hierarchical_variance_explained": 0.038315594238104045,
+    "sd_outlet_effect": 1.8363065940496472,
+    "sd_critic_effect": 2.2571429388182374,
+    "mean_abs_bias_adjustment": 0.5798335798662763,
+    "mean_abs_shrinkage_adjustment": 1.1009944561368687,
+    "mean_abs_total_adjustment": 1.265002484519522,
+    "median_divisiveness": 7.217028419115824,
+    "share_reviews_dated_1y_after_release": 0.0,
+    "mean_metascore_by_decade": {
+      "2000": 81.3,
+      "2010": 80.2,
+      "2020": 81.6
+    },
+    "grand_mean_latest": 81.26338100374139,
+    "tau_sq_latest": 22.51571591997884,
+    "sigma_sq_latest": 56.22995322629856,
+    "shrinkage_weight_at_median_n": 0.2938987273949702
+  },
+  "coverage_gradient": {
+    "n_items": 17446,
+    "slope_per_log_n": 0.855016443302926,
+    "slope_per_doubling": 0.5926522370078154,
+    "se_per_doubling": 0.04647775709276741,
+    "t_stat": 12.751308885773243,
+    "n_reviews_p10_p50_p90": [
+      3.0,
+      6.0,
+      12.0
+    ],
+    "p10_to_p90_gap_points": 1.1853044740156309,
+    "raw_slope_per_doubling": 0.49154540180891315,
+    "profile": [
+      {
+        "bin": "1-4",
+        "mean_vs_year": -0.5045194359988405,
+        "sem": 0.06815999482739761,
+        "count": 5560
+      },
+      {
+        "bin": "5-7",
+        "mean_vs_year": -0.010920443852709552,
+        "sem": 0.055381908593498605,
+        "count": 6734
+      },
+      {
+        "bin": "8-11",
+        "mean_vs_year": 0.4702216636324268,
+        "sem": 0.07510582234934556,
+        "count": 3220
+      },
+      {
+        "bin": "12-19",
+        "mean_vs_year": 0.6194778559458074,
+        "sem": 0.11175804742494223,
+        "count": 1486
+      },
+      {
+        "bin": "20-34",
+        "mean_vs_year": 0.985329424863944,
+        "sem": 0.19506496963156109,
+        "count": 379
+      },
+      {
+        "bin": "35+",
+        "mean_vs_year": 1.053263137349713,
+        "sem": 0.3786439047685562,
+        "count": 67
+      }
+    ]
+  },
+  "selective_coverage": {
+    "n_outlets": 71,
+    "median_odds_ratio_per_10pts": 0.9797895755405278,
+    "pooled_odds_ratio_per_10pts": 0.9713593151449158,
+    "pooled_coef_se": 0.009270468320946315,
+    "share_outlets_sig_positive": 0.2112676056338028,
+    "share_outlets_sig_negative": 0.2535211267605634,
+    "outlets": [
+      {
+        "outlet": "Publishers Weekly",
+        "n_reviews": 11493,
+        "n_candidates": 13142,
+        "coef_per_10pts": 0.28762604647230877,
+        "se": 0.04309656954096098,
+        "odds_ratio_per_10pts": 1.3332586341199384
+      },
+      {
+        "outlet": "Kirkus",
+        "n_reviews": 11315,
+        "n_candidates": 13216,
+        "coef_per_10pts": -0.019450157351240206,
+        "se": 0.043609896980094584,
+        "odds_ratio_per_10pts": 0.9807377765389896
+      },
+      {
+        "outlet": "Booklist",
+        "n_reviews": 7849,
+        "n_candidates": 13095,
+        "coef_per_10pts": 0.14294559372718033,
+        "se": 0.03767055190266041,
+        "odds_ratio_per_10pts": 1.1536670332351744
+      },
+      {
+        "outlet": "The New York Times Book Review",
+        "n_reviews": 5854,
+        "n_candidates": 15439,
+        "coef_per_10pts": 0.0628659253322974,
+        "se": 0.03832879215518932,
+        "odds_ratio_per_10pts": 1.0648840556837833
+      },
+      {
+        "outlet": "The Washington Post",
+        "n_reviews": 4429,
+        "n_candidates": 15183,
+        "coef_per_10pts": -0.30192781112862377,
+        "se": 0.040346507154991496,
+        "odds_ratio_per_10pts": 0.7393914387964796
+      },
+      {
+        "outlet": "The Wall Street Journal",
+        "n_reviews": 4223,
+        "n_candidates": 15226,
+        "coef_per_10pts": -0.16622318607065567,
+        "se": 0.04064954567182717,
+        "odds_ratio_per_10pts": 0.8468572063637008
+      },
+      {
+        "outlet": "Library Journal",
+        "n_reviews": 3838,
+        "n_candidates": 12378,
+        "coef_per_10pts": 0.2673208585608138,
+        "se": 0.04578427351167221,
+        "odds_ratio_per_10pts": 1.3064595678243924
+      },
+      {
+        "outlet": "BookPage",
+        "n_reviews": 2790,
+        "n_candidates": 13925,
+        "coef_per_10pts": 0.5285014327636938,
+        "se": 0.05527493855171869,
+        "odds_ratio_per_10pts": 1.6963882510209343
+      },
+      {
+        "outlet": "NPR",
+        "n_reviews": 1944,
+        "n_candidates": 14654,
+        "coef_per_10pts": 0.1603083070814971,
+        "se": 0.05912572019335252,
+        "odds_ratio_per_10pts": 1.1738727284822978
+      },
+      {
+        "outlet": "The Guardian (UK)",
+        "n_reviews": 1851,
+        "n_candidates": 10875,
+        "coef_per_10pts": -0.5253478825412288,
+        "se": 0.06150179503772076,
+        "odds_ratio_per_10pts": 0.5913496083749153
+      },
+      {
+        "outlet": "New York Journal of Books",
+        "n_reviews": 1738,
+        "n_candidates": 11439,
+        "coef_per_10pts": -0.07249608214545618,
+        "se": 0.06213932229745258,
+        "odds_ratio_per_10pts": 0.9300693905297281
+      },
+      {
+        "outlet": "Los Angeles Review of Books",
+        "n_reviews": 1737,
+        "n_candidates": 15238,
+        "coef_per_10pts": 0.14426427212339482,
+        "se": 0.062059284058753744,
+        "odds_ratio_per_10pts": 1.155189352532513
+      },
+      {
+        "outlet": "The New York Times",
+        "n_reviews": 1710,
+        "n_candidates": 16024,
+        "coef_per_10pts": -0.11513589815567657,
+        "se": 0.05811188942859986,
+        "odds_ratio_per_10pts": 0.8912450171224816
+      },
+      {
+        "outlet": "The Boston Globe",
+        "n_reviews": 1461,
+        "n_candidates": 16371,
+        "coef_per_10pts": -0.016979485625485,
+        "se": 0.06572351074956352,
+        "odds_ratio_per_10pts": 0.9831638534195326
+      },
+      {
+        "outlet": "The Guardian",
+        "n_reviews": 1453,
+        "n_candidates": 6339,
+        "coef_per_10pts": -0.21593285929182435,
+        "se": 0.06372685569103152,
+        "odds_ratio_per_10pts": 0.8057894013283671
+      }
+    ]
+  },
+  "subsample_validation": {
+    "n_items": 5152,
+    "k_observed": 3,
+    "mse_no_shrinkage": 27.842256946894274,
+    "mse_unconditional_prior": 16.637558358841357,
+    "mse_coverage_prior": 16.554012532975058,
+    "improvement_pct": 0.5021519628323423,
+    "shrinkage_improvement_pct": 40.243499689786354,
+    "improvement_pct_items_8_to_15_reviews": 0.42461830982077897,
+    "mse_diff_t": -2.766635909525465
+  },
+  "verdicts": {
+    "file_drawer": false,
+    "coverage_gradient": false,
+    "coverage_prior_helps_out_of_sample": false
+  },
+  "recommend_coverage_prior": false,
+  "currently_enabled": false
+}

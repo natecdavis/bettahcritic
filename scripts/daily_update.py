@@ -89,6 +89,9 @@ def write_model_info(category: str, cfg: dict, effects_dir: str, scores_dir: str
         'coverage_prior': bool(cfg.get('coverage_prior')),
         'excluded_release_types': cfg.get('exclude_release_types') or [],
     }
+    if cfg.get('grade_scores'):
+        info['grade_scores'] = cfg['grade_scores']
+        info['grade_scores_note'] = cfg.get('grade_scores_note')
     effects_meta = os.path.join(effects_dir, 'metadata.json')
     if os.path.exists(effects_meta):
         with open(effects_meta) as f:

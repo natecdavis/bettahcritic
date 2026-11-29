@@ -41,6 +41,8 @@ def load_items_and_reviews(input_dir: str, items_file: str | None = None,
         dropped = set(items.loc[drop, slug_col])
         items = items.loc[~drop]
         reviews = reviews[~reviews[slug_col].isin(dropped)]
+    if 'grade' in reviews.columns and 'score' not in reviews.columns:
+        items, reviews = apply_grade_scores(items, reviews)
     items = items.rename(columns={'item_slug': 'movie_slug'})
     reviews = reviews.rename(columns={'item_slug': 'movie_slug'})
     # The new scraper writes '' for unnamed critics; the movie CSVs have NaN.
@@ -48,6 +50,51 @@ def load_items_and_reviews(input_dir: str, items_file: str | None = None,
     for col in ('critic_slug', 'outlet_slug', 'critic'):
         if col in reviews.columns:
             reviews[col] = reviews[col].replace('', pd.NA)
+    return items, reviews
+
+
+def grade_scores() -> dict:
+    """Book Marks grade -> 0-100 score, from config/categories.json (books.grade_scores)."""
+    import json
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'categories.json')
+    with open(path) as f:
+        return json.load(f)['books']['grade_scores']
+
+
+def apply_grade_scores(items, reviews):
+    """Books: reviews carry a categorical `grade` (Rave/Positive/Mixed/Pan)
+    instead of a score. Convert grades to scores, and give each book a
+    `metascore` equal to the mean of its review scores (Book Marks publishes
+    only a verdict label, not a number)."""
+    mapping = grade_scores()
+    reviews = reviews.copy()
+    reviews['score'] = reviews['grade'].map(mapping)
+    reviews = reviews.dropna(subset=['score'])
+    # Book Marks spells some outlets several ways ("The Irish Times (IRE)" /
+    # "Irish Times (IRE)", "Ron Charles Substack" / "Ron Charles on Substack").
+    # Pool the variants under their most common spelling.
+    key = (reviews['outlet'].fillna('').str.lower()
+           .str.replace(r'^the\s+', '', regex=True)
+           .str.replace(r'\bon substack\b', 'substack', regex=True)
+           .str.replace(r'[^a-z0-9]+', '', regex=True))
+    canonical = reviews.groupby(key)['outlet'].agg(
+        lambda s: s.value_counts().index[0] if s.notna().any() else None)
+    reviews['outlet'] = key.map(canonical).where(key != '', reviews['outlet'])
+    reviews['outlet_slug'] = key.where(key != '')
+    slug_col = 'item_slug' if 'item_slug' in items.columns else 'movie_slug'
+    means = reviews.groupby(slug_col)['score'].mean().round().rename('metascore')
+    items = items.drop(columns=['metascore'], errors='ignore').merge(
+        means, left_on=slug_col, right_index=True, how='left')
+    if 'author' in items.columns and 'subtitle' not in items.columns:
+        items['subtitle'] = items['author']
+    if 'genre' in items.columns:
+        # Downstream keeps only the first genre; prefer the specific one
+        # ("Literary", "History") over the broad Fiction / Non-Fiction.
+        broad = {'Fiction', 'Non-Fiction'}
+        def reorder(g):
+            parts = [p.strip() for p in str(g).split(',') if p.strip()] if pd.notna(g) else []
+            return ', '.join([p for p in parts if p not in broad] + [p for p in parts if p in broad])
+        items['genre'] = items['genre'].apply(reorder).replace('', pd.NA)
     return items, reviews
 
 
