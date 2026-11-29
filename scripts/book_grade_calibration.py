@@ -6,10 +6,10 @@ Book Marks publishes no numeric meaning for its four grades. Some of the
 outlets it logs do give their own reviews a number: star ratings (The
 Telegraph, Evening Standard, The Independent, i, The Arts Desk, ...) or letter
 grades (Entertainment Weekly, The A.V. Club, The Complete
-Review). For those reviews we fetch the
+Review), or a score out of 10 (PopMatters). For those reviews we fetch the
 original article, read the outlet's rating, convert it to Metacritic's 0-100
 scale the way Metacritic does (x of 5 stars -> 20x; letter grades on
-Metacritic's table), and average by Book Marks grade. E[score | grade] is the
+Metacritic's table; x of 10 -> 10x), and average by Book Marks grade. E[score | grade] is the
 score each grade should map to: it is the best 0-100 prediction of what the
 critic would have scored the book.
 
@@ -58,26 +58,31 @@ EW_GRADE = re.compile(r'<strong>\s*(?:Grade:\s*)?([A-F][+\-–−]?)\s*</strong>
 # A.V. Club (Kinja era): the grade sits in a span right after the headline
 AVCLUB_GRADE = re.compile(r'</h1>\s*<div[^>]*>\s*<span>([A-F][+\-–−]?)</span>')
 COMPLETE_REVIEW_GRADE = re.compile(r'Our Assessment:\s*(?:</?[^>]+>\s*)*([A-F][+\-–−]?)(?![A-Za-z])')
+POPMATTERS_RATING = re.compile(r'class="rating-value">\s*([\d.]+)\s*</span>\s*'
+                               r'<span class="rating-separator">/</span>\s*<span class="rating-max">\s*(\d+)')
 ARTSDESK_BLOCK = re.compile(r'class="editorRating">(.*?)</div>\s*</div>\s*</div>', re.S)
 
 # Domains whose book reviews carry a rating we can read, and whether to fetch
 # them from the Internet Archive (EW blocks direct fetches; A.V. Club's old
 # aux.avclub.com review pages no longer resolve). Checked 2026-11-28: i,
 # Evening Standard, The Herald and The Scotsman pages show no readable rating
-# (or block fetches), and The Times (UK) blocks fetches.
+# (or block fetches), and The Times (UK) blocks fetches. Checked 2026-11-29:
+# USA Today returns 402 and Newsday's review pages are gone; PopMatters shows
+# a score out of 10 on many book reviews.
 DOMAINS = {
     'telegraph.co.uk': {'kind': 'stars', 'archive': False},
     'independent.co.uk': {'kind': 'ld_json', 'archive': False},
     'theartsdesk.com': {'kind': 'artsdesk', 'archive': False},
     'complete-review.com': {'kind': 'complete_review', 'archive': False},
+    'popmatters.com': {'kind': 'popmatters', 'archive': False},
 }
-# Readable only through Internet Archive copies (EW returns 402 to direct
-# requests; A.V. Club's aux.avclub.com pages are gone). Not used: the user
-# chose direct sources only (2026-11-28). Kept for reference.
-ARCHIVE_ONLY_DOMAINS = {
+# Readable only through Internet Archive copies: EW returns 402 to direct
+# requests, and A.V. Club's old aux.avclub.com review pages are gone. The user
+# approved using archive copies for these two (2026-11-29).
+DOMAINS.update({
     'ew.com': {'kind': 'ew', 'archive': True},
     'avclub.com': {'kind': 'avclub', 'archive': True},
-}
+})
 ARCHIVE = "https://web.archive.org/web/2021id_/{url}"
 
 
@@ -104,6 +109,13 @@ def extract(html, kind):
         return _letter(AVCLUB_GRADE.search(html))
     if kind == 'complete_review':
         return _letter(COMPLETE_REVIEW_GRADE.search(html))
+    if kind == 'popmatters':
+        m = POPMATTERS_RATING.search(html)
+        if m:
+            value, best = float(m.group(1)), float(m.group(2))
+            if best == 10 and 0 <= value <= 10:
+                return f"{value:g}/10", round(10 * value)
+        return None, None
     if kind == 'artsdesk':
         m = ARTSDESK_BLOCK.search(html)
         if m:
@@ -215,6 +227,8 @@ def report(reviews, cache):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--no-fetch', action='store_true')
+    p.add_argument('--retry-failed', action='store_true',
+                   help="refetch reviews whose earlier fetch hit a server error, 403, 429 or network error")
     p.add_argument('--delay', type=float, default=3.0, help="seconds between requests to one domain")
     p.add_argument('--write-config', action='store_true',
                    help="store the outlet-balanced E[score|grade] as books.grade_scores")
@@ -224,6 +238,11 @@ def main():
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     cache = (pd.read_csv(CACHE) if os.path.exists(CACHE)
              else pd.DataFrame(columns=['review_url', 'domain', 'http_status', 'fetched_url', 'rating_raw', 'score', 'fetched_at']))
+    if args.retry_failed:
+        st = cache['http_status'].astype(str)
+        failed = st.str.match(r'^(5\d\d|403|429)(\.0)?$') | st.str.startswith('error')
+        print(f"Retrying {failed.sum()} earlier failures")
+        cache = cache[~failed]
     if not args.no_fetch:
         cache = fetch_new(reviews, cache, args.delay)
     out = report(reviews, cache)
@@ -237,7 +256,8 @@ def main():
             raise SystemExit("Not writing config: need all four grades, strictly decreasing.")
         with open(CONFIG) as f:
             cfg = json.load(f)
-        cfg['books']['grade_scores'] = {g: int(round(out[g]['domain_balanced'])) for g in GRADE_ORDER}
+        # Round half up (Python's round() sends 42.5 to 42)
+        cfg['books']['grade_scores'] = {g: int(np.floor(out[g]['domain_balanced'] + 0.5)) for g in GRADE_ORDER}
         cfg['books']['grade_scores_note'] = (
             f"the average 0-100 rating that outlets with their own star or letter grades gave "
             f"reviews Book Marks graded that way, {sum(o['n'] for o in out.values()):,} reviews")

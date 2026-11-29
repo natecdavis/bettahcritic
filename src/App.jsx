@@ -35,8 +35,9 @@ const CATEGORY_KEYS = Object.keys(CATEGORIES);
 // Metacritic's color bands (green / yellow / red). Games use stricter cutoffs
 // (75+ / 50-74 / 0-49) than movies, TV and music (61+ / 40-60 / 0-39).
 // Books have their own (75+ / 58-74 / 0-57): Book Marks grades map to
-// Rave 88 / Positive 80 / Mixed 67 / Pan 49, so the cutoffs sit midway between
-// Positive and Mixed and between Mixed and Pan; an all-Mixed book is yellow.
+// Rave 90 / Positive 80 / Mixed 68 / Pan 43 (config/categories.json), so the
+// cutoffs sit between Positive and Mixed and between Mixed and Pan; an
+// all-Mixed book is yellow.
 // Thresholds sit at .5 so fractional adjusted scores color like their rounded value.
 const SCORE_BANDS = {
   default: { green: 60.5, yellow: 39.5 },

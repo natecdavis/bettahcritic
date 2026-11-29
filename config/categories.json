@@ -42,11 +42,11 @@
     "coverage_prior": false,
     "max_review_lag_days": null,
     "grade_scores": {
-      "Rave": 88,
+      "Rave": 90,
       "Positive": 80,
-      "Mixed": 67,
-      "Pan": 49
+      "Mixed": 68,
+      "Pan": 43
     },
-    "grade_scores_note": "each is the average rating, on a 0-100 scale, that outlets publishing their own star or letter grades (The Independent, The Arts Desk, The Complete Review) gave reviews Book Marks graded that way, weighting each outlet equally; 243 reviews, of which only 5 Pans"
+    "grade_scores_note": "each is the average rating, on a 0-100 scale, that outlets publishing their own star, letter or 10-point grades (Entertainment Weekly, PopMatters, The Complete Review, The Arts Desk, The Independent, The A.V. Club) gave reviews Book Marks graded that way, weighting each outlet equally; 743 reviews, of which only 18 Pans"
   }
 }
