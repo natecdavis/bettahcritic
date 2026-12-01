@@ -24,6 +24,8 @@ Raw Metacritic scores can be biased by *which* critics review a film. This proje
 
 This results in scores that better reflect the *quality signal* in reviews rather than *who happened to review* the film.
 
+Every hard-coded model setting, and how each was chosen, is listed in [docs/MODEL_SETTINGS.md](docs/MODEL_SETTINGS.md).
+
 ## Tech Stack
 
 - **Frontend**: React + Vite + Tailwind CSS

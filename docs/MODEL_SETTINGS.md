@@ -1,0 +1,95 @@
+# Model settings and where they came from
+
+Every hard-coded number that changes a score, and how it was chosen. Sources are
+the git history, commit messages and the notes kept while building each part.
+"Not recorded" means the value has no written rationale anywhere in the
+repository's history; it is not a claim that it was chosen badly.
+
+How each value was chosen:
+
+- **Inherited**: in the initial commit (2025-12-26), with no recorded rationale
+  and never tuned since. Picked with movies in mind, then applied unchanged to
+  TV, games, music and books.
+- **Judgment**: picked by reasoning about the data or the problem, not by
+  measuring performance.
+- **Fitted**: estimated from data by a script that can be re-run.
+- **External**: taken from a published source.
+- **User choice**: decided by the owner after seeing results.
+
+The last of these is the kind of decision that can overfit: choosing among
+alternatives after seeing how each one scores.
+
+## Critic and outlet effects (`scripts/compute_hierarchical_effects.py`)
+
+| Setting | Value | How chosen | Notes |
+|---|---|---|---|
+| Effect half-life (`--halflife`) | 500 days | Inherited | Exponential weighting of past reviews for both outlet and critic effects. |
+| Critic shrinkage (`--shrinkage-n`) | 20 | Inherited | A critic with 20 effective reviews gets 50% weight on their own deviation from their outlet. |
+| Minimum outlet weight | effective n ≥ 10 | Inherited | Below this, an outlet has no effect for that quarter and its reviews go uncorrected. |
+| Minimum critic weight | effective n ≥ 1 | Inherited | Sparse critics are kept, but heavily shrunk toward the outlet. |
+| Time grid | quarterly | Inherited | Effects are re-estimated at each quarter-end. |
+| Critic's outlet | most common outlet over the critic's whole career | Inherited | Uses the full history, so it isn't walk-forward; a minor look-ahead. |
+| Effect target | review score − item's metascore | Inherited | Measured against the current metascore, which is revised as late reviews arrive. |
+
+## Shrinkage and divisiveness (`scripts/metacritic_adjusted_scores_v2.py`)
+
+| Setting | Value | How chosen | Notes |
+|---|---|---|---|
+| Prior half-life (`--halflife-shrinkage`) | 2000 days | Inherited | Exponential weighting for the grand mean, τ² and σ². |
+| Minimum prior weight | effective n ≥ 50 earlier items | Inherited | The rolling priors start once this much history exists. Earlier items use the first prior (commit `7e8ab9e`), which is fitted on later data. |
+| `POLARIZATION_PRIOR_STRENGTH` | 10 | Judgment | Added in `353da4a` (2026-08-18). Pseudo-degrees of freedom for shrinking each item's review variance; no tuning recorded. |
+| `ExponentialWeightedStats` default | 730 days | Unused | Every caller passes the half-life explicitly. |
+
+## Per-category settings (`config/categories.json`)
+
+| Setting | Value | How chosen | Notes |
+|---|---|---|---|
+| `coverage_prior` (movies, TV, music, books) | off | Fitted + rule | `scripts/analyze_categories.py` found no file-drawer effect (see the thresholds below). |
+| `coverage_prior` (games) | **on** | User choice | Turned on 2026-11-30 against the script's recommendation: the walk-forward held-out test (C) cuts error 2.8%, but test B finds no sign that outlets skip games they dislike. |
+| `max_review_lag_days` | 365 (TV, games, music); off (movies, books) | Judgment | Added in `0b9118a`. Reviews bulk-imported from Metacritic's old site carry the import date, so a review dated over a year after release is looked up as of release. Not tuned. Off for movies so movie scores didn't change; books have no review dates. |
+| `exclude_release_types` (music) | reissue, compilation, archival | Judgment | Added in `8815301`. Classified by `scripts/release_types.py`, with manual fixes in `config/music_release_overrides.csv`. |
+| `YEARS_OLD_FOR_ARCHIVAL` (`release_types.py`) | 10 years | Judgment | A recording described as made 10+ years before release counts as archival. |
+| `grade_scores` (books) | Rave 90 / Positive 80 / Mixed 68 / Pan 43 | Fitted, then user choice | From `scripts/book_grade_calibration.py`: the average of outlets' own ratings for each Book Marks grade, weighting each outlet equally (743 reviews from 6 outlets, only 18 Pans). Replaced an earlier 88/80/67/49 fit on 3 outlets (`e3c264c`); the owner approved the result. One mapping applies to every year. |
+| Letter-grade conversion (`book_grade_calibration.py`) | A = 100, B = 75, C = 50, … | External | Metacritic's published letter-grade conversion table. Stars out of 5 are ×20 and scores out of 10 are ×10, also as Metacritic does. |
+
+## TV show scores (`scripts/tv_show_scores.py`)
+
+| Setting | Value | How chosen | Notes |
+|---|---|---|---|
+| τ_w² (season-to-season variance within a show) | ≈ 27 | Fitted | Re-estimated every run from Metacritic-scored seasons only; including 1–3-review seasons made it unstable. |
+| `MIN_TAU_B_SQ` | 1.0 | Judgment | Floor on between-show variance, for when the prior's τ² minus τ_w² is near zero or negative. |
+| Unscored seasons | counted in show scores, not in effects | External + judgment | Metacritic only scores seasons with 4+ reviews (`b83a560`). |
+
+## Display (`src/App.jsx`, `SCORE_BANDS`)
+
+| Setting | Value | How chosen | Notes |
+|---|---|---|---|
+| Movies, TV, music bands | green 61+ / yellow 40–60 / red 0–39 | External | Metacritic's bands. Thresholds sit at .5 so fractional scores color like their rounded value (`5128c12`). |
+| Games bands | 75+ / 50–74 / 0–49 | External | Metacritic's game bands (`cd57220`). |
+| Books bands | 75+ / 58–74 / 0–57 | User choice | Book Marks has no bands; about 91% of books are still green. |
+
+## Diagnostics (`scripts/analyze_categories.py`)
+
+These don't change scores directly. They decide what the script recommends for
+`coverage_prior`. All of them were written with the tests in `0b9118a`
+(2026-11-17); the history doesn't show whether they were fixed before or after
+the first results were seen.
+
+| Setting | Value | How chosen | Notes |
+|---|---|---|---|
+| File-drawer rule (test B) | pooled odds ratio ≥ 1.10 per +10 points, and the share of outlets significantly positive exceeds the share significantly negative by ≥ 25 points | Judgment | |
+| Per-outlet significance | \|z\| > 2.58 | Convention | Two-sided 1% level. |
+| Coverage-gradient rule (test A) | t > 4 and p10→p90 gap ≥ 2 points | Judgment | |
+| Held-out rule (test C) | error cut ≥ 1% | Judgment | Walk-forward since `9f6890d`. |
+| Test B sample | outlets with ≥ 200 reviews, top 80 | Judgment | |
+| Test C design | 3 observed reviews, items with ≥ 8 reviews, 5 random draws | Judgment | |
+
+## Known gaps
+
+- The two half-lives (500 and 2000 days) and the critic shrinkage (20) drive
+  every category's scores but have never been validated, here or in any
+  recorded history. A walk-forward test like test C could check them, but
+  choosing among the results would itself be a decision made in-sample.
+- Settings inherited from movies were applied to the newer categories without
+  re-checking. Only `coverage_prior` and the book grade mapping were checked
+  separately for each category.
