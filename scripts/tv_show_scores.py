@@ -17,7 +17,7 @@ season of a long-running show is pulled toward that show's other seasons.
 
 Variance components:
   sigma^2, grand_mean, tau^2  walk-forward params from the season pipeline
-                              (shrinkage_params_hl2000.csv), as of each season
+                              (shrinkage_params_hl<half-life>.csv), as of each season
   tau_w^2  within-show season variance, method of moments over multi-season
            shows (spread of season means around their show mean, minus the
            review-sampling noise sigma^2/n)
@@ -44,7 +44,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-from metacritic_adjusted_scores_v2 import merge_asof_with_backfill
+from metacritic_adjusted_scores_v2 import merge_asof_with_backfill, shrinkage_cache_path
 
 MIN_TAU_B_SQ = 1.0
 
@@ -134,7 +134,7 @@ def main():
     s['ybar'] = s['critic_outlet_adjusted_score']
     s['n'] = s['n_reviews']
 
-    sp = pd.read_csv(os.path.join(args.scores_dir, 'shrinkage_params_hl2000.csv'))
+    sp = pd.read_csv(shrinkage_cache_path(args.scores_dir))   # TV has no coverage prior
     sp['_date'] = pd.to_datetime(sp['date'])
     sp = sp[['_date', 'grand_mean', 'tau_sq', 'sigma_sq']]
     s['_date'] = pd.to_datetime(s['release_date'], errors='coerce')

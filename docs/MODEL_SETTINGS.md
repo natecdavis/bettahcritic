@@ -23,8 +23,8 @@ alternatives after seeing how each one scores.
 
 | Setting | Value | How chosen | Notes |
 |---|---|---|---|
-| Effect half-life (`--halflife`) | 500 days | Inherited | Exponential weighting of past reviews for both outlet and critic effects. |
-| Critic shrinkage (`--shrinkage-n`) | 20 | Inherited | A critic with 20 effective reviews gets 50% weight on their own deviation from their outlet. |
+| Effect half-life (`--halflife`) | 500 days | Inherited, validated | Exponential weighting of past reviews for both outlet and critic effects. Within 0.3% of the best value in the walk-forward test for every category except books (see below). |
+| Critic shrinkage (`--shrinkage-n`) | 20 | Inherited, validated | A critic with 20 effective reviews gets 50% weight on their own deviation from their outlet. 10 is ~0.15% better for movies and TV; kept. |
 | Minimum outlet weight | effective n ≥ 10 | Inherited | Below this, an outlet has no effect for that quarter and its reviews go uncorrected. |
 | Minimum critic weight | effective n ≥ 1 | Inherited | Sparse critics are kept, but heavily shrunk toward the outlet. |
 | Time grid | quarterly | Inherited | Effects are re-estimated at each quarter-end. |
@@ -35,7 +35,7 @@ alternatives after seeing how each one scores.
 
 | Setting | Value | How chosen | Notes |
 |---|---|---|---|
-| Prior half-life (`--halflife-shrinkage`) | 2000 days | Inherited | Exponential weighting for the grand mean, τ² and σ². |
+| Prior half-life (`PRIOR_HALFLIFE_DAYS`) | 500 days | Validated, then user choice | Exponential weighting for the grand mean, τ² and σ², and for the polarization prior. Was 2000 (inherited) until 2026-11-30; see below. |
 | Minimum prior weight | effective n ≥ 50 earlier items | Inherited | The rolling priors start once this much history exists. Earlier items use the first prior (commit `7e8ab9e`), which is fitted on later data. |
 | `POLARIZATION_PRIOR_STRENGTH` | 10 | Judgment | Added in `353da4a` (2026-08-18). Pseudo-degrees of freedom for shrinking each item's review variance; no tuning recorded. |
 | `ExponentialWeightedStats` default | 730 days | Unused | Every caller passes the half-life explicitly. |
@@ -84,12 +84,32 @@ the first results were seen.
 | Test B sample | outlets with ≥ 200 reviews, top 80 | Judgment | |
 | Test C design | 3 observed reviews, items with ≥ 8 reviews, 5 random draws | Judgment | |
 
+## Walk-forward validation (2026-11-30)
+
+`scripts/validate_settings.py` tests the half-lives and critic shrinkage. Every
+item is scored only with effects and priors built from earlier items, and
+errors are measured against raw review scores, which no setting can change.
+Besides reporting the best value in hindsight, it simulates choosing the
+setting walk-forward: each year uses whichever value did best on earlier years.
+
+- **Effects (500 days, shrinkage 20):** correcting for critics cuts error
+  4–13%, but no grid value (125 days to no decay, shrinkage 2.5 to outlet-only)
+  beats the defaults by more than 0.33%, except books (~0.8% with a
+  2000-day half-life and shrinkage 5). Books have no review dates and data only
+  from 2012, so they were left alone.
+- **Prior half-life:** error rose with half-life in every category. Against
+  2000 days, 250 days cut error 0.27% (movies) to 1.63% (games), and choosing
+  walk-forward got nearly all of that (music −1.55%, games −1.48%). The gain was
+  largest in recent years (music 2015–2026: −5.6%). 500 was picked rather than
+  250 because 250 was the edge of the grid; shorter values were not tried after
+  seeing the results, to avoid choosing in-sample. The switch moved scores by
+  0.1–0.2 points on average (max 3.1, books).
+
 ## Known gaps
 
-- The two half-lives (500 and 2000 days) and the critic shrinkage (20) drive
-  every category's scores but have never been validated, here or in any
-  recorded history. A walk-forward test like test C could check them, but
-  choosing among the results would itself be a decision made in-sample.
+- The validation grids themselves (which values to try) were chosen by
+  judgment. The prior half-life choice (500) was made after seeing results
+  through 2026.
 - Settings inherited from movies were applied to the newer categories without
   re-checking. Only `coverage_prior` and the book grade mapping were checked
   separately for each category.

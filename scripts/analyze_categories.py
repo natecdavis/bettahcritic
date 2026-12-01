@@ -59,7 +59,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from metacritic_adjusted_scores_v2 import compute_shrinkage_params_ewa
+from metacritic_adjusted_scores_v2 import compute_shrinkage_params_ewa, shrinkage_cache_path
 from pipeline_io import load_items_and_reviews
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'categories.json')
@@ -335,7 +335,8 @@ def model_summary(items, reviews, scores, effects_meta, outlet_latest, critic_la
     rel = items.set_index('movie_slug')['release']
     rdate = pd.to_datetime(reviews['date'], errors='coerce')
     lag_days = (rdate - reviews['movie_slug'].map(rel)).dt.days
-    sp_path = os.path.join(cfg['data_root'], 'adjusted_scores', 'shrinkage_params_hl2000.csv')
+    sp_path = shrinkage_cache_path(os.path.join(cfg['data_root'], 'adjusted_scores'),
+                                   coverage_prior=bool(cfg.get('coverage_prior')))
     sp = pd.read_csv(sp_path) if os.path.exists(sp_path) else None
 
     oe = outlet_latest.dropna(subset=['effect'])

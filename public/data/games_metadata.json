@@ -1,6 +1,6 @@
 {
   "category": "games",
-  "updated": "2026-11-30T20:46:39.059297",
+  "updated": "2026-11-30T21:02:48.342899",
   "total_items": 14470,
   "genres": [
     "2D Beat-'Em-Up",
@@ -136,7 +136,7 @@
     "hierarchical_variance_explained": 0.12334990378913158,
     "diagnostics": {
       "category": "games",
-      "generated": "2026-11-30T20:43:31",
+      "generated": "2026-11-30T21:01:18",
       "summary": {
         "n_items": 14470,
         "n_reviews": 373425,
@@ -148,9 +148,9 @@
         "sd_outlet_effect": 3.2385214720134767,
         "sd_critic_effect": null,
         "mean_abs_bias_adjustment": 1.164745803019935,
-        "mean_abs_shrinkage_adjustment": 0.4586358166518567,
-        "mean_abs_total_adjustment": 1.2411707230401419,
-        "median_divisiveness": 9.996132691025599,
+        "mean_abs_shrinkage_adjustment": 0.5298475528691199,
+        "mean_abs_total_adjustment": 1.3043809401878654,
+        "median_divisiveness": 9.886730804564232,
         "share_reviews_dated_1y_after_release": 0.004868447479413537,
         "mean_metascore_by_decade": {
           "1990": 84.3,
@@ -158,23 +158,23 @@
           "2010": 70.2,
           "2020": 74.1
         },
-        "grand_mean_latest": 72.52682762839167,
-        "tau_sq_latest": 114.84582689641492,
-        "sigma_sq_latest": 109.69551722272138,
-        "shrinkage_weight_at_median_n": 0.04786505528806261
+        "grand_mean_latest": 74.95601489892078,
+        "tau_sq_latest": 76.6381571142066,
+        "sigma_sq_latest": 99.18021637425768,
+        "shrinkage_weight_at_median_n": 0.06376897362381782
       },
       "coverage_gradient": {
         "n_items": 14470,
-        "slope_per_log_n": 6.685049234926263,
-        "slope_per_doubling": 4.6337230290935585,
+        "slope_per_log_n": 6.685049234926261,
+        "slope_per_doubling": 4.633723029093557,
         "se_per_doubling": 0.08965163115894127,
-        "t_stat": 51.68587530636827,
+        "t_stat": 51.68587530636825,
         "n_reviews_p10_p50_p90": [
           8.0,
           19.0,
           55.0
         ],
-        "p10_to_p90_gap_points": 12.888050556752281,
+        "p10_to_p90_gap_points": 12.888050556752278,
         "raw_slope_per_doubling": 4.310092550533167,
         "profile": [
           {
@@ -192,7 +192,7 @@
           {
             "bin": "8-11",
             "mean_vs_year": -4.399087047040128,
-            "sem": 0.2129789961811469,
+            "sem": 0.21297899618114718,
             "count": 2912
           },
           {
@@ -204,13 +204,13 @@
           {
             "bin": "20-34",
             "mean_vs_year": 0.9863382793980798,
-            "sem": 0.18345128353462667,
+            "sem": 0.1834512835346266,
             "count": 3476
           },
           {
             "bin": "35+",
             "mean_vs_year": 6.72686627851032,
-            "sem": 0.17333979673824332,
+            "sem": 0.17333979673824335,
             "count": 3484
           }
         ]
@@ -346,17 +346,17 @@
         ]
       },
       "subsample_validation": {
-        "n_items": 13376,
-        "n_items_before_first_prior": 50,
+        "n_items": 13345,
+        "n_items_before_first_prior": 81,
         "k_observed": 3,
         "walk_forward": true,
-        "mse_no_shrinkage": 44.767247399817386,
-        "mse_unconditional_prior": 37.243577603988534,
-        "mse_coverage_prior": 36.20487067759792,
-        "improvement_pct": 2.7889558232971123,
-        "shrinkage_improvement_pct": 16.80619254660617,
-        "improvement_pct_items_8_to_15_reviews": 1.7855446560643085,
-        "mse_diff_t": -8.38803449229883
+        "mse_no_shrinkage": 45.12051931145243,
+        "mse_unconditional_prior": 37.14675942634531,
+        "mse_coverage_prior": 36.07652934844801,
+        "improvement_pct": 2.8810859801091215,
+        "shrinkage_improvement_pct": 17.67213677233371,
+        "improvement_pct_items_8_to_15_reviews": 2.0597592456604197,
+        "mse_diff_t": -8.624675857834593
       },
       "verdicts": {
         "file_drawer": false,
@@ -364,7 +364,7 @@
         "coverage_prior_helps_out_of_sample": true
       },
       "recommend_coverage_prior": false,
-      "currently_enabled": false
+      "currently_enabled": true
     }
   },
   "last_update_status": "success"

@@ -1,6 +1,6 @@
 {
   "category": "books",
-  "generated": "2026-11-30T20:43:51",
+  "generated": "2026-11-30T21:01:57",
   "summary": {
     "n_items": 17446,
     "n_reviews": 121571,
@@ -12,62 +12,62 @@
     "sd_outlet_effect": 2.113789214126319,
     "sd_critic_effect": 2.5507108766777695,
     "mean_abs_bias_adjustment": 0.6345916685887212,
-    "mean_abs_shrinkage_adjustment": 1.2344817575446119,
-    "mean_abs_total_adjustment": 1.4096819512331504,
-    "median_divisiveness": 8.121966900442661,
+    "mean_abs_shrinkage_adjustment": 1.2384359715337756,
+    "mean_abs_total_adjustment": 1.4146014213644174,
+    "median_divisiveness": 7.961405338712879,
     "share_reviews_dated_1y_after_release": 0.0,
     "mean_metascore_by_decade": {
       "2000": 82.4,
       "2010": 80.9,
       "2020": 82.4
     },
-    "grand_mean_latest": 82.08833011421818,
-    "tau_sq_latest": 29.74812900789864,
-    "sigma_sq_latest": 72.89881680277382,
-    "shrinkage_weight_at_median_n": 0.28998574096771407
+    "grand_mean_latest": 82.86827526056044,
+    "tau_sq_latest": 31.017023260084745,
+    "sigma_sq_latest": 75.43966279602964,
+    "shrinkage_weight_at_median_n": 0.2884420850369038
   },
   "coverage_gradient": {
     "n_items": 17446,
-    "slope_per_log_n": 1.0284134820315165,
-    "slope_per_doubling": 0.7128419055199816,
-    "se_per_doubling": 0.05299905653582137,
+    "slope_per_log_n": 1.0284134820315163,
+    "slope_per_doubling": 0.7128419055199815,
+    "se_per_doubling": 0.05299905653582136,
     "t_stat": 13.450086701792156,
     "n_reviews_p10_p50_p90": [
       3.0,
       6.0,
       12.0
     ],
-    "p10_to_p90_gap_points": 1.4256838110399632,
-    "raw_slope_per_doubling": 0.631885060408173,
+    "p10_to_p90_gap_points": 1.425683811039963,
+    "raw_slope_per_doubling": 0.6318850604081729,
     "profile": [
       {
         "bin": "1-4",
         "mean_vs_year": -0.6005073179806453,
-        "sem": 0.07745115760782109,
+        "sem": 0.0774511576078209,
         "count": 5560
       },
       {
         "bin": "5-7",
         "mean_vs_year": -0.02212046922474867,
-        "sem": 0.06343105199090246,
+        "sem": 0.06343105199090242,
         "count": 6734
       },
       {
         "bin": "8-11",
         "mean_vs_year": 0.5638473693266663,
-        "sem": 0.08630375386765042,
+        "sem": 0.08630375386765052,
         "count": 3220
       },
       {
         "bin": "12-19",
         "mean_vs_year": 0.7605901322258252,
-        "sem": 0.12843863963350927,
+        "sem": 0.12843863963350943,
         "count": 1486
       },
       {
         "bin": "20-34",
         "mean_vs_year": 1.1966092864271924,
-        "sem": 0.22344547557228797,
+        "sem": 0.2234454755722879,
         "count": 379
       },
       {
@@ -209,17 +209,17 @@
     ]
   },
   "subsample_validation": {
-    "n_items": 5123,
-    "n_items_before_first_prior": 29,
+    "n_items": 5075,
+    "n_items_before_first_prior": 77,
     "k_observed": 3,
     "walk_forward": true,
-    "mse_no_shrinkage": 36.918427502406864,
-    "mse_unconditional_prior": 21.90240566658007,
-    "mse_coverage_prior": 21.619192617071423,
-    "improvement_pct": 1.2930682310427155,
-    "shrinkage_improvement_pct": 40.67351415454474,
-    "improvement_pct_items_8_to_15_reviews": 1.0136461891943394,
-    "mse_diff_t": -6.039868168426913
+    "mse_no_shrinkage": 36.694274453618306,
+    "mse_unconditional_prior": 21.99241704071121,
+    "mse_coverage_prior": 21.718366521341512,
+    "improvement_pct": 1.2461136893793467,
+    "shrinkage_improvement_pct": 40.065807627536806,
+    "improvement_pct_items_8_to_15_reviews": 0.9801929680443133,
+    "mse_diff_t": -5.759725896848858
   },
   "verdicts": {
     "file_drawer": false,

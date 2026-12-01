@@ -1,6 +1,6 @@
 {
   "category": "movies",
-  "updated": "2026-11-30T07:06:40.902038",
+  "updated": "2026-11-30T21:02:28.970731",
   "total_items": 21610,
   "genres": [
     "Action",
@@ -36,22 +36,22 @@
     "hierarchical_variance_explained": 0.07689665410873447,
     "diagnostics": {
       "category": "movies",
-      "generated": "2026-11-17T21:50:53",
+      "generated": "2026-11-30T21:00:53",
       "summary": {
-        "n_items": 21591,
-        "n_reviews": 366747,
+        "n_items": 21612,
+        "n_reviews": 367190,
         "median_reviews_per_item": 13.0,
-        "share_reviews_named_critic": 0.8694331514640883,
+        "share_reviews_named_critic": 0.8695171437130641,
         "n_outlets": 115,
-        "outlet_variance_explained": 0.05723475759687635,
-        "hierarchical_variance_explained": 0.07165770971523522,
-        "sd_outlet_effect": 4.325299811456635,
-        "sd_critic_effect": 4.66021950812099,
-        "mean_abs_bias_adjustment": 2.2810807482939106,
-        "mean_abs_shrinkage_adjustment": 0.8599970518892427,
-        "mean_abs_total_adjustment": 2.8760697125170878,
-        "median_divisiveness": 14.121036818577776,
-        "share_reviews_dated_1y_after_release": 0.004458114176803083,
+        "outlet_variance_explained": 0.05934242912649723,
+        "hierarchical_variance_explained": 0.07689665410873447,
+        "sd_outlet_effect": 4.325162897664357,
+        "sd_critic_effect": 4.660709744778423,
+        "mean_abs_bias_adjustment": 2.280700706974957,
+        "mean_abs_shrinkage_adjustment": 0.8506462603255985,
+        "mean_abs_total_adjustment": 2.8653987898298956,
+        "median_divisiveness": 13.997588516834162,
+        "share_reviews_dated_1y_after_release": 0.004452735640948827,
         "mean_metascore_by_decade": {
           "1930": 76.5,
           "1940": 75.0,
@@ -64,102 +64,102 @@
           "2010": 57.8,
           "2020": 63.2
         },
-        "grand_mean_latest": 60.98548372281186,
-        "tau_sq_latest": 264.43743395834827,
-        "sigma_sq_latest": 201.64467525469215,
-        "shrinkage_weight_at_median_n": 0.05540706731719139
+        "grand_mean_latest": 63.725187079254326,
+        "tau_sq_latest": 224.6557481904024,
+        "sigma_sq_latest": 196.37444146374943,
+        "shrinkage_weight_at_median_n": 0.06300314218813827
       },
       "coverage_gradient": {
-        "n_items": 21589,
-        "slope_per_log_n": 3.9783924562129354,
-        "slope_per_doubling": 2.7576115141849518,
-        "se_per_doubling": 0.10108934777548617,
-        "t_stat": 27.27895247983451,
+        "n_items": 21610,
+        "slope_per_log_n": 3.9789013009058185,
+        "slope_per_doubling": 2.7579642184491666,
+        "se_per_doubling": 0.10101719318487688,
+        "t_stat": 27.301928825142383,
         "n_reviews_p10_p50_p90": [
           5.0,
           13.0,
           35.0
         ],
-        "p10_to_p90_gap_points": 7.741594257469846,
-        "raw_slope_per_doubling": 3.2521901418977808,
+        "p10_to_p90_gap_points": 7.742584423522021,
+        "raw_slope_per_doubling": 3.251655418513027,
         "profile": [
           {
             "bin": "1-4",
-            "mean_vs_year": -4.859540150686692,
-            "sem": 0.39509536208794,
-            "count": 1588
+            "mean_vs_year": -4.861741542484414,
+            "sem": 0.3948679731381357,
+            "count": 1589
           },
           {
             "bin": "5-7",
-            "mean_vs_year": -3.195827779727577,
-            "sem": 0.23626156061723924,
-            "count": 4000
+            "mean_vs_year": -3.1884121008338506,
+            "sem": 0.23617245399152745,
+            "count": 4005
           },
           {
             "bin": "8-11",
-            "mean_vs_year": -1.012799495105793,
-            "sem": 0.22819710499820595,
+            "mean_vs_year": -1.020512112018229,
+            "sem": 0.22829766601142795,
             "count": 3889
           },
           {
             "bin": "12-19",
-            "mean_vs_year": 1.4215344159512382,
-            "sem": 0.20915085973633196,
-            "count": 4858
+            "mean_vs_year": 1.42453897126527,
+            "sem": 0.20900851720358646,
+            "count": 4863
           },
           {
             "bin": "20-34",
-            "mean_vs_year": 1.238023280249104,
-            "sem": 0.20748071855235092,
-            "count": 5042
+            "mean_vs_year": 1.226827951027946,
+            "sem": 0.20759935758737763,
+            "count": 5046
           },
           {
             "bin": "35+",
-            "mean_vs_year": 5.104480353960279,
-            "sem": 0.28565900789736587,
-            "count": 2212
+            "mean_vs_year": 5.1152220560577994,
+            "sem": 0.28503331292173384,
+            "count": 2218
           }
         ]
       },
       "selective_coverage": {
         "n_outlets": 80,
         "median_odds_ratio_per_10pts": 0.9984641604564507,
-        "pooled_odds_ratio_per_10pts": 1.0306872548732504,
-        "pooled_coef_se": 0.0020967376125640325,
+        "pooled_odds_ratio_per_10pts": 1.030570355001424,
+        "pooled_coef_se": 0.0020957315239288313,
         "share_outlets_sig_positive": 0.4,
         "share_outlets_sig_negative": 0.375,
         "outlets": [
           {
             "outlet": "The New York Times",
-            "n_reviews": 17122,
-            "n_candidates": 19318,
-            "coef_per_10pts": 0.17232051450008387,
-            "se": 0.01569178520684542,
-            "odds_ratio_per_10pts": 1.1880585621921989
+            "n_reviews": 17139,
+            "n_candidates": 19340,
+            "coef_per_10pts": 0.17166925022513124,
+            "se": 0.015683002075542338,
+            "odds_ratio_per_10pts": 1.1872850739940461
           },
           {
             "outlet": "Variety",
-            "n_reviews": 15231,
-            "n_candidates": 19424,
-            "coef_per_10pts": -0.039861647161769716,
-            "se": 0.012444733013877314,
-            "odds_ratio_per_10pts": 0.960922376294075
+            "n_reviews": 15252,
+            "n_candidates": 19452,
+            "coef_per_10pts": -0.039798122428889665,
+            "se": 0.012438188653352625,
+            "odds_ratio_per_10pts": 0.9609834205702377
           },
           {
             "outlet": "Los Angeles Times",
-            "n_reviews": 13367,
-            "n_candidates": 17296,
-            "coef_per_10pts": -0.07633978934922026,
-            "se": 0.013089070415823688,
-            "odds_ratio_per_10pts": 0.9265013377812668
+            "n_reviews": 13375,
+            "n_candidates": 17310,
+            "coef_per_10pts": -0.0757950663839137,
+            "se": 0.013080129472879684,
+            "odds_ratio_per_10pts": 0.9270061618194843
           },
           {
             "outlet": "The Hollywood Reporter",
-            "n_reviews": 10827,
-            "n_candidates": 14641,
-            "coef_per_10pts": -0.0806627785674701,
-            "se": 0.013926108059020894,
-            "odds_ratio_per_10pts": 0.9225047273633485
+            "n_reviews": 10846,
+            "n_candidates": 14669,
+            "coef_per_10pts": -0.08126251501225433,
+            "se": 0.013916426020696026,
+            "odds_ratio_per_10pts": 0.921951633529706
           },
           {
             "outlet": "Village Voice",
@@ -171,19 +171,19 @@
           },
           {
             "outlet": "The A.V. Club",
-            "n_reviews": 9326,
-            "n_candidates": 18569,
-            "coef_per_10pts": -0.11586154812061232,
-            "se": 0.01224893436783141,
-            "odds_ratio_per_10pts": 0.8905985198008056
+            "n_reviews": 9339,
+            "n_candidates": 18603,
+            "coef_per_10pts": -0.11627905162882886,
+            "se": 0.012239521828283107,
+            "odds_ratio_per_10pts": 0.8902267694033239
           },
           {
             "outlet": "San Francisco Chronicle",
-            "n_reviews": 8383,
-            "n_candidates": 17063,
-            "coef_per_10pts": 0.0696099475839118,
-            "se": 0.015345764296728284,
-            "odds_ratio_per_10pts": 1.0720899284224106
+            "n_reviews": 8389,
+            "n_candidates": 17081,
+            "coef_per_10pts": 0.06934674606449777,
+            "se": 0.015339692534737165,
+            "odds_ratio_per_10pts": 1.0718077898555798
           },
           {
             "outlet": "Washington Post",
@@ -195,19 +195,19 @@
           },
           {
             "outlet": "Austin Chronicle",
-            "n_reviews": 7833,
-            "n_candidates": 16971,
-            "coef_per_10pts": -0.09246325877042363,
-            "se": 0.01447921707003054,
-            "odds_ratio_per_10pts": 0.9116827066927482
+            "n_reviews": 7837,
+            "n_candidates": 16979,
+            "coef_per_10pts": -0.09167633635413877,
+            "se": 0.014474500746770995,
+            "odds_ratio_per_10pts": 0.9124004126035824
           },
           {
             "outlet": "New York Post",
-            "n_reviews": 7516,
-            "n_candidates": 13663,
-            "coef_per_10pts": -0.18971796945355468,
-            "se": 0.017103054107559423,
-            "odds_ratio_per_10pts": 0.8271923945715614
+            "n_reviews": 7521,
+            "n_candidates": 13703,
+            "coef_per_10pts": -0.19042607765609793,
+            "se": 0.017101973539403036,
+            "odds_ratio_per_10pts": 0.8266068601872005
           },
           {
             "outlet": "Chicago Sun-Times",
@@ -219,11 +219,11 @@
           },
           {
             "outlet": "Boston Globe",
-            "n_reviews": 7185,
-            "n_candidates": 16855,
-            "coef_per_10pts": 0.0703214521325601,
-            "se": 0.014828113435730775,
-            "odds_ratio_per_10pts": 1.072852996714132
+            "n_reviews": 7190,
+            "n_candidates": 16878,
+            "coef_per_10pts": 0.07024170307281669,
+            "se": 0.014824621645778658,
+            "odds_ratio_per_10pts": 1.0727674411079362
           },
           {
             "outlet": "TV Guide Magazine",
@@ -243,29 +243,31 @@
           },
           {
             "outlet": "Slant Magazine",
-            "n_reviews": 6817,
-            "n_candidates": 19656,
-            "coef_per_10pts": 0.11558130084663816,
-            "se": 0.011584447686282692,
-            "odds_ratio_per_10pts": 1.122525773134258
+            "n_reviews": 6828,
+            "n_candidates": 19675,
+            "coef_per_10pts": 0.11514718238986708,
+            "se": 0.01157935514455281,
+            "odds_ratio_per_10pts": 1.1220385697375839
           }
         ]
       },
       "subsample_validation": {
-        "n_items": 16001,
+        "n_items": 15665,
+        "n_items_before_first_prior": 351,
         "k_observed": 3,
-        "mse_no_shrinkage": 92.03968317246668,
-        "mse_unconditional_prior": 73.47842501068767,
-        "mse_coverage_prior": 73.26559004790316,
-        "improvement_pct": 0.289656402887728,
-        "shrinkage_improvement_pct": 20.166581980729305,
-        "improvement_pct_items_8_to_15_reviews": 0.04651863999123318,
-        "mse_diff_t": -3.7633117093152246
+        "walk_forward": true,
+        "mse_no_shrinkage": 88.73495600998676,
+        "mse_unconditional_prior": 70.65678309110953,
+        "mse_coverage_prior": 69.4129158376746,
+        "improvement_pct": 1.7604357274955462,
+        "shrinkage_improvement_pct": 20.373225763297388,
+        "improvement_pct_items_8_to_15_reviews": 1.3751501538131206,
+        "mse_diff_t": -9.647109412305529
       },
       "verdicts": {
         "file_drawer": false,
         "coverage_gradient": true,
-        "coverage_prior_helps_out_of_sample": false
+        "coverage_prior_helps_out_of_sample": true
       },
       "recommend_coverage_prior": false,
       "currently_enabled": false

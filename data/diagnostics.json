@@ -1,6 +1,6 @@
 {
   "category": "movies",
-  "generated": "2026-11-30T20:43:15",
+  "generated": "2026-11-30T21:00:53",
   "summary": {
     "n_items": 21612,
     "n_reviews": 367190,
@@ -11,10 +11,10 @@
     "hierarchical_variance_explained": 0.07689665410873447,
     "sd_outlet_effect": 4.325162897664357,
     "sd_critic_effect": 4.660709744778423,
-    "mean_abs_bias_adjustment": 2.2807007069749567,
-    "mean_abs_shrinkage_adjustment": 0.8635878807582058,
-    "mean_abs_total_adjustment": 2.878356558810198,
-    "median_divisiveness": 14.119267471264711,
+    "mean_abs_bias_adjustment": 2.280700706974957,
+    "mean_abs_shrinkage_adjustment": 0.8506462603255985,
+    "mean_abs_total_adjustment": 2.8653987898298956,
+    "median_divisiveness": 13.997588516834162,
     "share_reviews_dated_1y_after_release": 0.004452735640948827,
     "mean_metascore_by_decade": {
       "1930": 76.5,
@@ -28,10 +28,10 @@
       "2010": 57.8,
       "2020": 63.2
     },
-    "grand_mean_latest": 60.98510542156078,
-    "tau_sq_latest": 264.4121098272558,
-    "sigma_sq_latest": 201.64209899003183,
-    "shrinkage_weight_at_median_n": 0.05541141116070207
+    "grand_mean_latest": 63.725187079254326,
+    "tau_sq_latest": 224.6557481904024,
+    "sigma_sq_latest": 196.37444146374943,
+    "shrinkage_weight_at_median_n": 0.06300314218813827
   },
   "coverage_gradient": {
     "n_items": 21610,
@@ -50,37 +50,37 @@
       {
         "bin": "1-4",
         "mean_vs_year": -4.861741542484414,
-        "sem": 0.39486797313813543,
+        "sem": 0.3948679731381357,
         "count": 1589
       },
       {
         "bin": "5-7",
         "mean_vs_year": -3.1884121008338506,
-        "sem": 0.23617245399152767,
+        "sem": 0.23617245399152745,
         "count": 4005
       },
       {
         "bin": "8-11",
         "mean_vs_year": -1.020512112018229,
-        "sem": 0.22829766601142804,
+        "sem": 0.22829766601142795,
         "count": 3889
       },
       {
         "bin": "12-19",
         "mean_vs_year": 1.42453897126527,
-        "sem": 0.20900851720358662,
+        "sem": 0.20900851720358646,
         "count": 4863
       },
       {
         "bin": "20-34",
         "mean_vs_year": 1.226827951027946,
-        "sem": 0.20759935758737735,
+        "sem": 0.20759935758737763,
         "count": 5046
       },
       {
         "bin": "35+",
         "mean_vs_year": 5.1152220560577994,
-        "sem": 0.28503331292173373,
+        "sem": 0.28503331292173384,
         "count": 2218
       }
     ]
@@ -216,17 +216,17 @@
     ]
   },
   "subsample_validation": {
-    "n_items": 15963,
-    "n_items_before_first_prior": 53,
+    "n_items": 15665,
+    "n_items_before_first_prior": 351,
     "k_observed": 3,
     "walk_forward": true,
-    "mse_no_shrinkage": 88.54999064943344,
-    "mse_unconditional_prior": 71.07226496437994,
-    "mse_coverage_prior": 70.04161325147705,
-    "improvement_pct": 1.4501461483173994,
-    "shrinkage_improvement_pct": 19.737693428164494,
-    "improvement_pct_items_8_to_15_reviews": 0.7944251244675238,
-    "mse_diff_t": -7.170634501823234
+    "mse_no_shrinkage": 88.73495600998676,
+    "mse_unconditional_prior": 70.65678309110953,
+    "mse_coverage_prior": 69.4129158376746,
+    "improvement_pct": 1.7604357274955462,
+    "shrinkage_improvement_pct": 20.373225763297388,
+    "improvement_pct_items_8_to_15_reviews": 1.3751501538131206,
+    "mse_diff_t": -9.647109412305529
   },
   "verdicts": {
     "file_drawer": false,

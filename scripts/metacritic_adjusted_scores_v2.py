@@ -28,6 +28,19 @@ from pipeline_io import load_items_and_reviews, parse_type_list
 # low-review-count movies harder toward "typical disagreement".
 POLARIZATION_PRIOR_STRENGTH = 10.0
 
+# Half-life (days) of the walk-forward shrinkage and polarization priors.
+# Was 2000 until 2026-11-30, when scripts/validate_settings.py found shorter
+# half-lives predicted held-out reviews better in every category.
+PRIOR_HALFLIFE_DAYS = 500
+
+
+def shrinkage_cache_path(output_dir: str, halflife_days: float = PRIOR_HALFLIFE_DAYS,
+                         coverage_prior: bool = False) -> str:
+    """Where the walk-forward shrinkage params are cached; also read by
+    tv_show_scores.py and analyze_categories.py."""
+    cov_tag = '_cov' if coverage_prior else ''
+    return os.path.join(output_dir, f'shrinkage_params_hl{int(halflife_days)}{cov_tag}.csv')
+
 
 def merge_asof_with_backfill(left: pd.DataFrame, right: pd.DataFrame, on: str) -> pd.DataFrame:
     """As-of merge (latest right row at or before each left date). Rows dated
@@ -95,7 +108,7 @@ def load_hierarchical_effects(effects_dir: str) -> tuple[pd.DataFrame, pd.DataFr
 def compute_shrinkage_params_ewa(
     reviews_df: pd.DataFrame,
     movies_df: pd.DataFrame,
-    halflife_days: float = 2000,
+    halflife_days: float = PRIOR_HALFLIFE_DAYS,
     coverage_prior: bool = False,
 ) -> pd.DataFrame:
     """
@@ -193,7 +206,7 @@ def process_all_movies(
     outlet_effects: pd.DataFrame,
     shrinkage_params: pd.DataFrame,
     output_path: str,
-    halflife_days: float = 2000,
+    halflife_days: float = PRIOR_HALFLIFE_DAYS,
     max_review_lag_days: float | None = None,
     include_unscored: bool = False,
 ) -> pd.DataFrame:
@@ -509,8 +522,8 @@ def main():
                         help='Directory with precomputed hierarchical effects')
     parser.add_argument('--output-dir', type=str, default='./adjusted_scores_v2',
                         help='Directory for output files')
-    parser.add_argument('--halflife-shrinkage', type=float, default=2000,
-                        help='Halflife for shrinkage params (default: 2000 days)')
+    parser.add_argument('--halflife-shrinkage', type=float, default=PRIOR_HALFLIFE_DAYS,
+                        help=f'Halflife for shrinkage params (default: {PRIOR_HALFLIFE_DAYS} days)')
     parser.add_argument('--recompute-shrinkage', action='store_true',
                         help='Recompute shrinkage params even if cached')
     
@@ -528,8 +541,7 @@ def main():
     critic_effects, outlet_effects = load_hierarchical_effects(args.effects_dir)
     
     # Compute or load shrinkage params
-    cov_tag = '_cov' if args.coverage_prior else ''
-    shrinkage_cache = os.path.join(args.output_dir, f'shrinkage_params_hl{int(args.halflife_shrinkage)}{cov_tag}.csv')
+    shrinkage_cache = shrinkage_cache_path(args.output_dir, args.halflife_shrinkage, args.coverage_prior)
     
     if args.recompute_shrinkage or not os.path.exists(shrinkage_cache):
         print(f"\nComputing shrinkage params (halflife={args.halflife_shrinkage} days)...")
