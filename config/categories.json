@@ -20,7 +20,8 @@
     "label": "Games",
     "data_root": "data/games",
     "items_file": "items.csv",
-    "coverage_prior": false,
+    "coverage_prior": true,
+    "coverage_prior_note": "on by choice (2026-11-30) although analyze_categories.py does not recommend it: the walk-forward held-out test C cuts error 2.8% (t=-8.4), but test B finds no outlet-level selective coverage, so the gradient may reflect prominence rather than a file drawer",
     "max_review_lag_days": 365
   },
   "music": {

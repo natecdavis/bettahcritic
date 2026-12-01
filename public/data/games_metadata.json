@@ -1,6 +1,6 @@
 {
   "category": "games",
-  "updated": "2026-11-30T07:10:42.871381",
+  "updated": "2026-11-30T20:46:39.059297",
   "total_items": 14470,
   "genres": [
     "2D Beat-'Em-Up",
@@ -130,28 +130,28 @@
   },
   "model": {
     "label": "Games",
-    "coverage_prior": false,
+    "coverage_prior": true,
     "excluded_release_types": [],
     "share_reviews_named_critic": 0.0,
     "hierarchical_variance_explained": 0.12334990378913158,
     "diagnostics": {
       "category": "games",
-      "generated": "2026-11-17T21:51:01",
+      "generated": "2026-11-30T20:43:31",
       "summary": {
-        "n_items": 14463,
-        "n_reviews": 373158,
+        "n_items": 14470,
+        "n_reviews": 373425,
         "median_reviews_per_item": 19.0,
         "share_reviews_named_critic": 0.0,
         "n_outlets": 598,
-        "outlet_variance_explained": 0.1185216472667261,
-        "hierarchical_variance_explained": 0.1185216472667261,
-        "sd_outlet_effect": 3.2393704654589706,
+        "outlet_variance_explained": 0.12334990378913158,
+        "hierarchical_variance_explained": 0.12334990378913158,
+        "sd_outlet_effect": 3.2385214720134767,
         "sd_critic_effect": null,
-        "mean_abs_bias_adjustment": 1.1649973863504506,
-        "mean_abs_shrinkage_adjustment": 0.45556224307306625,
-        "mean_abs_total_adjustment": 1.2408020747570108,
-        "median_divisiveness": 9.9959902813457,
-        "share_reviews_dated_1y_after_release": 0.004871930924702137,
+        "mean_abs_bias_adjustment": 1.164745803019935,
+        "mean_abs_shrinkage_adjustment": 0.4586358166518567,
+        "mean_abs_total_adjustment": 1.2411707230401419,
+        "median_divisiveness": 9.996132691025599,
+        "share_reviews_dated_1y_after_release": 0.004868447479413537,
         "mean_metascore_by_decade": {
           "1990": 84.3,
           "2000": 68.8,
@@ -160,124 +160,124 @@
         },
         "grand_mean_latest": 72.52682762839167,
         "tau_sq_latest": 114.84582689641492,
-        "sigma_sq_latest": 109.69489385123536,
-        "shrinkage_weight_at_median_n": 0.047864796302687265
+        "sigma_sq_latest": 109.69551722272138,
+        "shrinkage_weight_at_median_n": 0.04786505528806261
       },
       "coverage_gradient": {
-        "n_items": 14463,
-        "slope_per_log_n": 6.677704080599317,
-        "slope_per_doubling": 4.628631756081058,
-        "se_per_doubling": 0.08970268001030524,
-        "t_stat": 51.59970421785961,
+        "n_items": 14470,
+        "slope_per_log_n": 6.685049234926263,
+        "slope_per_doubling": 4.6337230290935585,
+        "se_per_doubling": 0.08965163115894127,
+        "t_stat": 51.68587530636827,
         "n_reviews_p10_p50_p90": [
           8.0,
           19.0,
           55.0
         ],
-        "p10_to_p90_gap_points": 12.873889895104757,
-        "raw_slope_per_doubling": 4.304073356074431,
+        "p10_to_p90_gap_points": 12.888050556752281,
+        "raw_slope_per_doubling": 4.310092550533167,
         "profile": [
           {
             "bin": "1-4",
-            "mean_vs_year": 0.38819271544581113,
-            "sem": 3.859390206155367,
-            "count": 6
+            "mean_vs_year": 0.710083074784937,
+            "sem": 3.2697179432306607,
+            "count": 7
           },
           {
             "bin": "5-7",
-            "mean_vs_year": -4.990035364431653,
-            "sem": 0.38118625589411237,
-            "count": 1039
+            "mean_vs_year": -5.045935343293442,
+            "sem": 0.38252196553603307,
+            "count": 1037
           },
           {
             "bin": "8-11",
-            "mean_vs_year": -4.40038271098821,
-            "sem": 0.2133095488813778,
-            "count": 2908
+            "mean_vs_year": -4.399087047040128,
+            "sem": 0.2129789961811469,
+            "count": 2912
           },
           {
             "bin": "12-19",
-            "mean_vs_year": -2.4902143971758983,
-            "sem": 0.19035870924618906,
-            "count": 3552
+            "mean_vs_year": -2.4837107830796357,
+            "sem": 0.19028755125053062,
+            "count": 3554
           },
           {
             "bin": "20-34",
-            "mean_vs_year": 0.9823172618775852,
-            "sem": 0.1834745155102688,
-            "count": 3475
+            "mean_vs_year": 0.9863382793980798,
+            "sem": 0.18345128353462667,
+            "count": 3476
           },
           {
             "bin": "35+",
-            "mean_vs_year": 6.7213090912000295,
-            "sem": 0.17333321859653275,
-            "count": 3483
+            "mean_vs_year": 6.72686627851032,
+            "sem": 0.17333979673824332,
+            "count": 3484
           }
         ]
       },
       "selective_coverage": {
         "n_outlets": 80,
-        "median_odds_ratio_per_10pts": 1.0465707156754185,
-        "pooled_odds_ratio_per_10pts": 1.0300460966173985,
-        "pooled_coef_se": 0.0031570156470816834,
+        "median_odds_ratio_per_10pts": 1.0461004501429512,
+        "pooled_odds_ratio_per_10pts": 1.0301234168097502,
+        "pooled_coef_se": 0.003156470235993559,
         "share_outlets_sig_positive": 0.4,
         "share_outlets_sig_negative": 0.2375,
         "outlets": [
           {
             "outlet": "IGN",
-            "n_reviews": 7648,
-            "n_candidates": 12249,
-            "coef_per_10pts": 0.08015824350234858,
-            "se": 0.02370587510475529,
-            "odds_ratio_per_10pts": 1.083458504378611
+            "n_reviews": 7649,
+            "n_candidates": 12252,
+            "coef_per_10pts": 0.07971553003645193,
+            "se": 0.023701304947073155,
+            "odds_ratio_per_10pts": 1.0829789488696555
           },
           {
             "outlet": "GameSpot",
-            "n_reviews": 7133,
-            "n_candidates": 11544,
-            "coef_per_10pts": 0.01645281481728899,
-            "se": 0.023788649474071322,
-            "odds_ratio_per_10pts": 1.016588907720997
+            "n_reviews": 7134,
+            "n_candidates": 11548,
+            "coef_per_10pts": 0.016362533279406018,
+            "se": 0.023789332293889874,
+            "odds_ratio_per_10pts": 1.0164971326538728
           },
           {
             "outlet": "Game Informer",
-            "n_reviews": 4672,
-            "n_candidates": 11819,
-            "coef_per_10pts": 0.07560529773938646,
-            "se": 0.02302798313447396,
-            "odds_ratio_per_10pts": 1.078536789224812
+            "n_reviews": 4674,
+            "n_candidates": 11821,
+            "coef_per_10pts": 0.07516077315135053,
+            "se": 0.023025200145809523,
+            "odds_ratio_per_10pts": 1.0780574596476848
           },
           {
             "outlet": "Multiplayer.it",
-            "n_reviews": 3892,
-            "n_candidates": 8434,
-            "coef_per_10pts": 0.047844327149270324,
-            "se": 0.023682827473270985,
-            "odds_ratio_per_10pts": 1.0490073406498146
+            "n_reviews": 3896,
+            "n_candidates": 8447,
+            "coef_per_10pts": 0.04698451325411267,
+            "se": 0.02366841421309287,
+            "odds_ratio_per_10pts": 1.048105777206132
           },
           {
             "outlet": "Worth Playing",
-            "n_reviews": 3843,
-            "n_candidates": 11037,
-            "coef_per_10pts": -0.07113038586542511,
-            "se": 0.020663453368333733,
-            "odds_ratio_per_10pts": 0.9313404505799793
+            "n_reviews": 3844,
+            "n_candidates": 11038,
+            "coef_per_10pts": -0.07072791466014813,
+            "se": 0.020661174262491255,
+            "odds_ratio_per_10pts": 0.9317153637344612
           },
           {
             "outlet": "Vandal",
             "n_reviews": 3812,
-            "n_candidates": 8602,
-            "coef_per_10pts": 0.03552742175869253,
-            "se": 0.02495037040830326,
-            "odds_ratio_per_10pts": 1.036166061234191
+            "n_candidates": 8604,
+            "coef_per_10pts": 0.03554886466613079,
+            "se": 0.024950767841136454,
+            "odds_ratio_per_10pts": 1.036188279885348
           },
           {
             "outlet": "Gaming Age",
-            "n_reviews": 3751,
-            "n_candidates": 12750,
-            "coef_per_10pts": 0.05672761362023046,
-            "se": 0.019444578405819417,
-            "odds_ratio_per_10pts": 1.0583674862414534
+            "n_reviews": 3753,
+            "n_candidates": 12757,
+            "coef_per_10pts": 0.05636419674761159,
+            "se": 0.019439370773429016,
+            "odds_ratio_per_10pts": 1.0579829275213182
           },
           {
             "outlet": "GameZone",
@@ -297,19 +297,19 @@
           },
           {
             "outlet": "Eurogamer",
-            "n_reviews": 3390,
-            "n_candidates": 11791,
-            "coef_per_10pts": 0.1074010982687724,
-            "se": 0.022607238754648703,
-            "odds_ratio_per_10pts": 1.1133807400183573
+            "n_reviews": 3392,
+            "n_candidates": 11795,
+            "coef_per_10pts": 0.1073485135309227,
+            "se": 0.022589797165969566,
+            "odds_ratio_per_10pts": 1.1133221947233245
           },
           {
             "outlet": "Everyeye.it",
-            "n_reviews": 3367,
-            "n_candidates": 8264,
-            "coef_per_10pts": -0.007190502475215558,
-            "se": 0.024669418690789292,
-            "odds_ratio_per_10pts": 0.9928352873367835
+            "n_reviews": 3370,
+            "n_candidates": 8279,
+            "coef_per_10pts": -0.007653538212153591,
+            "se": 0.024649881434573518,
+            "odds_ratio_per_10pts": 0.9923756755344101
           },
           {
             "outlet": "Game Revolution",
@@ -321,40 +321,42 @@
           },
           {
             "outlet": "SpazioGames",
-            "n_reviews": 3072,
-            "n_candidates": 8315,
-            "coef_per_10pts": -0.04261432783754224,
-            "se": 0.02515477677023022,
-            "odds_ratio_per_10pts": 0.9582809010747553
+            "n_reviews": 3073,
+            "n_candidates": 8319,
+            "coef_per_10pts": -0.04257596940496194,
+            "se": 0.02515605854126833,
+            "odds_ratio_per_10pts": 0.9583176599330937
           },
           {
             "outlet": "Destructoid",
-            "n_reviews": 2986,
-            "n_candidates": 8296,
-            "coef_per_10pts": 0.13848529271912333,
-            "se": 0.024749096508334564,
-            "odds_ratio_per_10pts": 1.1485327896516284
+            "n_reviews": 2987,
+            "n_candidates": 8297,
+            "coef_per_10pts": 0.13923551709744436,
+            "se": 0.024746566356683,
+            "odds_ratio_per_10pts": 1.1493947702487255
           },
           {
             "outlet": "GamingTrend",
             "n_reviews": 2986,
-            "n_candidates": 11819,
-            "coef_per_10pts": 0.11745811509874372,
-            "se": 0.02251103675186338,
-            "odds_ratio_per_10pts": 1.124634523751244
+            "n_candidates": 11820,
+            "coef_per_10pts": 0.11752798700548774,
+            "se": 0.02251032634360418,
+            "odds_ratio_per_10pts": 1.1247131068551524
           }
         ]
       },
       "subsample_validation": {
-        "n_items": 13418,
+        "n_items": 13376,
+        "n_items_before_first_prior": 50,
         "k_observed": 3,
-        "mse_no_shrinkage": 46.523278083966744,
-        "mse_unconditional_prior": 38.790831691091654,
-        "mse_coverage_prior": 37.99942401335318,
-        "improvement_pct": 2.0401926002535875,
-        "shrinkage_improvement_pct": 16.620596637492557,
-        "improvement_pct_items_8_to_15_reviews": 1.3399409400514317,
-        "mse_diff_t": -9.623546914474895
+        "walk_forward": true,
+        "mse_no_shrinkage": 44.767247399817386,
+        "mse_unconditional_prior": 37.243577603988534,
+        "mse_coverage_prior": 36.20487067759792,
+        "improvement_pct": 2.7889558232971123,
+        "shrinkage_improvement_pct": 16.80619254660617,
+        "improvement_pct_items_8_to_15_reviews": 1.7855446560643085,
+        "mse_diff_t": -8.38803449229883
       },
       "verdicts": {
         "file_drawer": false,
