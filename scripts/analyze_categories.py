@@ -30,6 +30,12 @@ look better than they are. Three tests:
      reviews, estimate each from 3 random reviews, shrinking toward either the
      unconditional prior or a log(n)-conditional prior, and score both against
      the mean of the item's other reviews. Repeated over several draws.
+     Walk-forward, like the live pipeline: critic/outlet effects and both
+     priors are the as-of estimates from the last quarter-end on or before
+     the item's release, so they are built only from earlier items and never
+     see the test item's reviews (held-out ones included). Items released
+     before the first prior estimate are left out rather than given a prior
+     fitted on later data.
 
 Verdicts:
   file_drawer      B shows outlets selecting on quality: pooled odds ratio per
@@ -53,6 +59,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from metacritic_adjusted_scores_v2 import compute_shrinkage_params_ewa
 from pipeline_io import load_items_and_reviews
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'categories.json')
@@ -102,21 +109,19 @@ def load_category(cfg: dict):
         effects_meta = json.load(f)
     outlet_latest = pd.read_csv(os.path.join(root, 'hierarchical_effects', 'outlet_effects_latest.csv'))
     critic_latest = pd.read_csv(os.path.join(root, 'hierarchical_effects', 'critic_effects_latest.csv'))
+    critic_asof = pd.read_csv(os.path.join(root, 'hierarchical_effects', 'critic_effects_hierarchical.csv'),
+                              usecols=['critic', 'date', 'final_effect'], parse_dates=['date'])
+    # Outlet-only categories (games, music) write a header-only critic file,
+    # which loads with object columns that merge_asof rejects
+    critic_asof['date'] = pd.to_datetime(critic_asof['date'])
+    critic_asof['final_effect'] = pd.to_numeric(critic_asof['final_effect'])
+    outlet_asof = pd.read_csv(os.path.join(root, 'hierarchical_effects', 'outlet_effects_hierarchical.csv'),
+                              usecols=['outlet', 'date', 'effect'], parse_dates=['date'])
     items['release'] = pd.to_datetime(items['release_date'], errors='coerce')
     items = items.dropna(subset=['metascore', 'release'])
     reviews = reviews[reviews['movie_slug'].isin(set(items['movie_slug']))]
     reviews = reviews.dropna(subset=['score'])
-    return items, reviews, scores, effects_meta, outlet_latest, critic_latest
-
-
-def review_adjusted_scores(reviews, outlet_latest, critic_latest):
-    """Per-review bias-corrected scores using the latest effects (an
-    approximation of the pipeline's as-of lookup, fine for diagnostics)."""
-    ce = critic_latest.set_index('critic')['final_effect']
-    oe = outlet_latest.set_index('outlet')['effect']
-    eff = reviews['critic_slug'].map(ce)
-    eff = eff.fillna(reviews['outlet'].map(oe)).fillna(0.0)
-    return reviews['score'] - eff
+    return items, reviews, scores, effects_meta, outlet_latest, critic_latest, critic_asof, outlet_asof
 
 
 # ------------------------------------------------------------------ test A
@@ -229,25 +234,59 @@ def selective_coverage(items: pd.DataFrame, reviews: pd.DataFrame) -> dict:
 
 # ------------------------------------------------------------------ test C
 
-def subsample_validation(items, reviews, outlet_latest, critic_latest, seed=0) -> dict:
+def asof_adjusted_scores(rv: pd.DataFrame, release: pd.Series,
+                         critic_asof: pd.DataFrame, outlet_asof: pd.DataFrame) -> pd.Series:
+    """Per-review bias-corrected scores, with each review's critic effect
+    (outlet effect as fallback) looked up as of its item's release date. An
+    effect dated on or before release was estimated from items released
+    strictly before that date, so it cannot contain this item's reviews.
+    (The live pipeline looks up as of the review date instead, which for a
+    review written after a quarter-end can include its own item.)"""
+    df = rv[['movie_slug', 'critic_slug', 'outlet']].copy()
+    df['_row'] = np.arange(len(df))
+    df['_d'] = df['movie_slug'].map(release)
+    df['_ck'] = df['critic_slug'].fillna('')
+    df['_ok'] = df['outlet'].fillna('')
+    df = df.dropna(subset=['_d']).sort_values('_d', kind='stable')
+    ce = (critic_asof.dropna(subset=['final_effect'])
+          .rename(columns={'critic': '_ck', 'date': '_d', 'final_effect': '_ce'})
+          .sort_values('_d', kind='stable'))
+    oe = (outlet_asof.dropna(subset=['effect'])
+          .rename(columns={'outlet': '_ok', 'date': '_d', 'effect': '_oe'})
+          .sort_values('_d', kind='stable'))
+    df = pd.merge_asof(df, ce, on='_d', by='_ck', direction='backward')
+    df = pd.merge_asof(df, oe, on='_d', by='_ok', direction='backward')
+    eff = df['_ce'].fillna(df['_oe']).fillna(0.0)
+    eff = pd.Series(eff.to_numpy(), index=df['_row'].to_numpy()).reindex(np.arange(len(rv)))
+    return pd.Series(rv['score'].to_numpy() - eff.to_numpy(), index=rv.index)
+
+
+def asof_priors(items: pd.DataFrame, reviews: pd.DataFrame, coverage_prior: bool) -> pd.DataFrame:
+    """The pipeline's walk-forward shrinkage parameters as of each item's
+    release; NaN for items released before the first estimate."""
+    sp = compute_shrinkage_params_ewa(reviews, items, coverage_prior=coverage_prior)
+    sp = sp.sort_values('date', kind='stable').rename(columns={'date': 'release'})
+    it = items[['movie_slug', 'release']].sort_values('release', kind='stable')
+    return pd.merge_asof(it, sp, on='release', direction='backward').set_index('movie_slug')
+
+
+def subsample_validation(items, reviews, critic_asof, outlet_asof, seed=0) -> dict:
+    release = items.set_index('movie_slug')['release']
     rv = reviews[['movie_slug', 'score', 'outlet', 'critic_slug']].copy()
-    rv['adj'] = review_adjusted_scores(rv, outlet_latest, critic_latest)
+    rv['adj'] = asof_adjusted_scores(rv, release, critic_asof, outlet_asof)
+    rv = rv.dropna(subset=['adj'])
     n = rv.groupby('movie_slug').size()
-    item_mean = rv.groupby('movie_slug')['adj'].mean()
-    within_var = rv.groupby('movie_slug')['adj'].var()
-    sigma_sq = float(within_var.mean())
 
-    # Prior fits on all items (two parameters on thousands of items: in-sample
-    # leakage is negligible); same functional forms the pipeline uses
-    log_n = np.log(n)
-    gm = float(item_mean.mean())
-    tau_sq_uncond = float(item_mean.var())
-    x = log_n - log_n.mean()
-    slope = float(np.sum(x * (item_mean - gm)) / np.sum(x ** 2))
-    resid = item_mean - gm - slope * x
-    tau_sq_cov = float(resid.var())
+    # Both priors exactly as the pipeline builds them (EWA over earlier
+    # items' metascores; the coverage version regresses on log n_reviews)
+    pu = asof_priors(items, reviews, coverage_prior=False)
+    pc = asof_priors(items, reviews, coverage_prior=True)
+    has_prior = pu[['grand_mean', 'tau_sq', 'sigma_sq']].notna().all(axis=1) \
+        & pc[['grand_mean', 'tau_sq', 'coverage_slope', 'mean_log_n']].notna().all(axis=1)
+    has_prior = has_prior[has_prior].index
+    n_before_priors = int(((n >= SUBSAMPLE_MIN_N) & ~n.index.isin(has_prior)).sum())
 
-    eligible = n[n >= SUBSAMPLE_MIN_N].index
+    eligible = n[(n >= SUBSAMPLE_MIN_N) & n.index.isin(has_prior)].index
     rv_e = rv[rv['movie_slug'].isin(eligible)]
     rng = np.random.default_rng(seed)
     k = SUBSAMPLE_K
@@ -257,11 +296,12 @@ def subsample_validation(items, reviews, outlet_latest, critic_latest, seed=0) -
         r['_rank'] = r.groupby('movie_slug').cumcount()
         obs = r[r['_rank'] < k].groupby('movie_slug')['adj'].mean()
         held = r[r['_rank'] >= k].groupby('movie_slug')['adj'].mean()
-        xi = (np.log(n.loc[obs.index]) - log_n.mean())
-        B_u = (sigma_sq / k) / (sigma_sq / k + tau_sq_uncond)
-        B_c = (sigma_sq / k) / (sigma_sq / k + tau_sq_cov)
-        est_u = B_u * gm + (1 - B_u) * obs
-        est_c = B_c * (gm + slope * xi) + (1 - B_c) * obs
+        u, c = pu.loc[obs.index], pc.loc[obs.index]
+        B_u = (u['sigma_sq'] / k) / (u['sigma_sq'] / k + u['tau_sq'])
+        B_c = (c['sigma_sq'] / k) / (c['sigma_sq'] / k + c['tau_sq'])
+        gm_c = c['grand_mean'] + c['coverage_slope'] * (np.log(n.loc[obs.index]) - c['mean_log_n'])
+        est_u = B_u * u['grand_mean'] + (1 - B_u) * obs
+        est_c = B_c * gm_c + (1 - B_c) * obs
         errs_u.append((est_u - held) ** 2)
         errs_c.append((est_c - held) ** 2)
         errs_raw.append((obs - held) ** 2)
@@ -270,7 +310,9 @@ def subsample_validation(items, reviews, outlet_latest, critic_latest, seed=0) -
     sparse = pd.concat(sparse_flags)
     out = {
         'n_items': int(len(eligible)),
+        'n_items_before_first_prior': n_before_priors,
         'k_observed': k,
+        'walk_forward': True,
         'mse_no_shrinkage': float(er.mean()),
         'mse_unconditional_prior': float(eu.mean()),
         'mse_coverage_prior': float(ec.mean()),
@@ -336,7 +378,7 @@ def model_summary(items, reviews, scores, effects_meta, outlet_latest, critic_la
 
 
 def analyze(category: str, cfg: dict) -> dict:
-    items, reviews, scores, effects_meta, outlet_latest, critic_latest = load_category(cfg)
+    items, reviews, scores, effects_meta, outlet_latest, critic_latest, critic_asof, outlet_asof = load_category(cfg)
     print(f"\n=== {category}: {len(items):,} items, {len(reviews):,} reviews")
     result = {
         'category': category,
@@ -344,7 +386,7 @@ def analyze(category: str, cfg: dict) -> dict:
         'summary': model_summary(items, reviews, scores, effects_meta, outlet_latest, critic_latest, cfg),
         'coverage_gradient': coverage_gradient(scores),
         'selective_coverage': selective_coverage(items, reviews),
-        'subsample_validation': subsample_validation(items, reviews, outlet_latest, critic_latest),
+        'subsample_validation': subsample_validation(items, reviews, critic_asof, outlet_asof),
     }
     a, b, c = result['coverage_gradient'], result['selective_coverage'], result['subsample_validation']
     file_drawer = bool(

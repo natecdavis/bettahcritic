@@ -1,68 +1,68 @@
 {
   "category": "music",
-  "generated": "2026-11-17T22:02:45",
+  "generated": "2026-11-30T20:43:43",
   "summary": {
-    "n_items": 19232,
-    "n_reviews": 169624,
+    "n_items": 19276,
+    "n_reviews": 169943,
     "median_reviews_per_item": 8.0,
     "share_reviews_named_critic": 0.0,
     "n_outlets": 131,
-    "outlet_variance_explained": 0.08865621356585918,
-    "hierarchical_variance_explained": 0.08865621356585918,
-    "sd_outlet_effect": 2.977582249065838,
+    "outlet_variance_explained": 0.08244535798098251,
+    "hierarchical_variance_explained": 0.08244535798098251,
+    "sd_outlet_effect": 3.0176908677000527,
     "sd_critic_effect": null,
-    "mean_abs_bias_adjustment": 1.8092241835385396,
-    "mean_abs_shrinkage_adjustment": 1.3444727164083154,
-    "mean_abs_total_adjustment": 2.3996937877977422,
-    "median_divisiveness": 11.436534470305993,
-    "share_reviews_dated_1y_after_release": 0.0015151157855020517,
+    "mean_abs_bias_adjustment": 1.8089568831546876,
+    "mean_abs_shrinkage_adjustment": 1.3493431524875839,
+    "mean_abs_total_adjustment": 2.4003923224000596,
+    "median_divisiveness": 11.437526488572363,
+    "share_reviews_dated_1y_after_release": 0.0015122717617083376,
     "mean_metascore_by_decade": {
       "2000": 70.9,
       "2010": 73.8,
       "2020": 78.7
     },
-    "grand_mean_latest": 76.46153721827874,
-    "tau_sq_latest": 62.7617824126574,
-    "sigma_sq_latest": 108.2049423757139,
-    "shrinkage_weight_at_median_n": 0.1772981876404059
+    "grand_mean_latest": 76.45780496752033,
+    "tau_sq_latest": 62.56831795572103,
+    "sigma_sq_latest": 108.23142823337056,
+    "shrinkage_weight_at_median_n": 0.1777847314338401
   },
   "coverage_gradient": {
-    "n_items": 19232,
-    "slope_per_log_n": 1.8132762604388788,
-    "slope_per_doubling": 1.25686732749949,
-    "se_per_doubling": 0.09385641467792896,
-    "t_stat": 13.39138440150806,
+    "n_items": 19276,
+    "slope_per_log_n": 1.8122603059715499,
+    "slope_per_doubling": 1.2561631215248836,
+    "se_per_doubling": 0.09373328598381313,
+    "t_stat": 13.401462547059444,
     "n_reviews_p10_p50_p90": [
       4.0,
       8.0,
       14.0
     ],
-    "p10_to_p90_gap_points": 2.2716053507295895,
-    "raw_slope_per_doubling": 0.7946390686849882,
+    "p10_to_p90_gap_points": 2.2703326005952422,
+    "raw_slope_per_doubling": 0.7947408539313947,
     "profile": [
       {
         "bin": "1-4",
-        "mean_vs_year": -1.219268698843046,
-        "sem": 0.1453149850102757,
-        "count": 2601
+        "mean_vs_year": -1.2254824846166223,
+        "sem": 0.14491884473364738,
+        "count": 2610
       },
       {
         "bin": "5-7",
-        "mean_vs_year": -0.9449491622995116,
-        "sem": 0.09600220559878538,
-        "count": 5919
+        "mean_vs_year": -0.9408948761305036,
+        "sem": 0.09575020501605583,
+        "count": 5939
       },
       {
         "bin": "8-11",
-        "mean_vs_year": 1.084004749501496,
-        "sem": 0.09790675522905473,
-        "count": 5843
+        "mean_vs_year": 1.0926424059440356,
+        "sem": 0.09778660324218406,
+        "count": 5852
       },
       {
         "bin": "12-19",
-        "mean_vs_year": 0.5895433313098677,
-        "sem": 0.10573427036617793,
-        "count": 4837
+        "mean_vs_year": 0.5809063518780596,
+        "sem": 0.10569456966949826,
+        "count": 4843
       },
       {
         "bin": "20-34",
@@ -80,51 +80,51 @@
   },
   "selective_coverage": {
     "n_outlets": 80,
-    "median_odds_ratio_per_10pts": 1.0611745780493473,
-    "pooled_odds_ratio_per_10pts": 1.0046246163761703,
-    "pooled_coef_se": 0.004268166872093544,
+    "median_odds_ratio_per_10pts": 1.0613334994028978,
+    "pooled_odds_ratio_per_10pts": 1.0047249551735198,
+    "pooled_coef_se": 0.004264947573593087,
     "share_outlets_sig_positive": 0.4125,
     "share_outlets_sig_negative": 0.35,
     "outlets": [
       {
         "outlet": "AllMusic",
-        "n_reviews": 12064,
-        "n_candidates": 17303,
-        "coef_per_10pts": -0.42944203208861936,
-        "se": 0.023487278063176655,
-        "odds_ratio_per_10pts": 0.650872159203979
+        "n_reviews": 12087,
+        "n_candidates": 17350,
+        "coef_per_10pts": -0.4278068286424373,
+        "se": 0.0234447208496507,
+        "odds_ratio_per_10pts": 0.6519373382566146
       },
       {
         "outlet": "Uncut",
-        "n_reviews": 7755,
-        "n_candidates": 17307,
-        "coef_per_10pts": 0.10131518584763977,
-        "se": 0.020775278819680783,
-        "odds_ratio_per_10pts": 1.1066253794601881
+        "n_reviews": 7777,
+        "n_candidates": 17341,
+        "coef_per_10pts": 0.10113393125420447,
+        "se": 0.020762562878656958,
+        "odds_ratio_per_10pts": 1.1064248167039583
       },
       {
         "outlet": "Pitchfork",
-        "n_reviews": 7645,
-        "n_candidates": 17406,
-        "coef_per_10pts": 0.20969645635888945,
-        "se": 0.02093368510742884,
-        "odds_ratio_per_10pts": 1.233303641655488
+        "n_reviews": 7674,
+        "n_candidates": 17464,
+        "coef_per_10pts": 0.2087677117201767,
+        "se": 0.020908105585427213,
+        "odds_ratio_per_10pts": 1.2321587492490331
       },
       {
         "outlet": "PopMatters",
-        "n_reviews": 7268,
-        "n_candidates": 16687,
-        "coef_per_10pts": 0.04503530984791852,
-        "se": 0.02165081760891615,
-        "odds_ratio_per_10pts": 1.0460647956454627
+        "n_reviews": 7276,
+        "n_candidates": 16714,
+        "coef_per_10pts": 0.045067929105756,
+        "se": 0.02163786316641854,
+        "odds_ratio_per_10pts": 1.0460989180592675
       },
       {
         "outlet": "Mojo",
-        "n_reviews": 6974,
-        "n_candidates": 17464,
-        "coef_per_10pts": 0.16997276090189548,
-        "se": 0.021334721114506763,
-        "odds_ratio_per_10pts": 1.185272565124962
+        "n_reviews": 6991,
+        "n_candidates": 17491,
+        "coef_per_10pts": 0.1702957457081159,
+        "se": 0.021318107951925628,
+        "odds_ratio_per_10pts": 1.1856554519847178
       },
       {
         "outlet": "Q Magazine",
@@ -136,67 +136,67 @@
       },
       {
         "outlet": "musicOMH.com",
-        "n_reviews": 3955,
-        "n_candidates": 15727,
-        "coef_per_10pts": -0.11153664980819565,
-        "se": 0.026125029556941726,
-        "odds_ratio_per_10pts": 0.8944586090660771
+        "n_reviews": 3965,
+        "n_candidates": 15767,
+        "coef_per_10pts": -0.10966948909371597,
+        "se": 0.026089330786137434,
+        "odds_ratio_per_10pts": 0.8961302671831787
       },
       {
         "outlet": "New Musical Express (NME)",
-        "n_reviews": 3784,
-        "n_candidates": 17357,
-        "coef_per_10pts": -0.2985795717749311,
-        "se": 0.02486452114137599,
-        "odds_ratio_per_10pts": 0.7418712474894689
+        "n_reviews": 3797,
+        "n_candidates": 17409,
+        "coef_per_10pts": -0.29719403611324285,
+        "se": 0.024806803141215035,
+        "odds_ratio_per_10pts": 0.7428998489767166
       },
       {
         "outlet": "The Guardian",
-        "n_reviews": 3621,
-        "n_candidates": 16339,
-        "coef_per_10pts": -0.07027144490480401,
-        "se": 0.02635128533127528,
-        "odds_ratio_per_10pts": 0.9321407607016337
+        "n_reviews": 3628,
+        "n_candidates": 16401,
+        "coef_per_10pts": -0.07009898235269521,
+        "se": 0.026340987744357978,
+        "odds_ratio_per_10pts": 0.9323015339394318
       },
       {
         "outlet": "Under The Radar",
         "n_reviews": 3582,
-        "n_candidates": 16325,
-        "coef_per_10pts": 0.06281920072420225,
-        "se": 0.026745940807336367,
-        "odds_ratio_per_10pts": 1.0648343005560184
+        "n_candidates": 16324,
+        "coef_per_10pts": 0.0631186980133493,
+        "se": 0.026749896136314844,
+        "odds_ratio_per_10pts": 1.0651532633042806
       },
       {
         "outlet": "Rolling Stone",
-        "n_reviews": 3343,
-        "n_candidates": 17563,
-        "coef_per_10pts": -0.42734109161497597,
-        "se": 0.02502431019037912,
-        "odds_ratio_per_10pts": 0.6522410403317864
+        "n_reviews": 3352,
+        "n_candidates": 17600,
+        "coef_per_10pts": -0.42842129947311164,
+        "se": 0.024970561143384706,
+        "odds_ratio_per_10pts": 0.6515368648310483
       },
       {
         "outlet": "Exclaim",
-        "n_reviews": 3236,
-        "n_candidates": 10764,
-        "coef_per_10pts": 0.20635583814980996,
-        "se": 0.03157530433402238,
-        "odds_ratio_per_10pts": 1.2291905190640728
+        "n_reviews": 3248,
+        "n_candidates": 10806,
+        "coef_per_10pts": 0.2057642674119288,
+        "se": 0.03152629214534052,
+        "odds_ratio_per_10pts": 1.2284635809605684
       },
       {
         "outlet": "The Line of Best Fit",
-        "n_reviews": 2962,
-        "n_candidates": 10420,
-        "coef_per_10pts": 0.11117647310628492,
-        "se": 0.03337594155704912,
-        "odds_ratio_per_10pts": 1.1175921144050205
+        "n_reviews": 2970,
+        "n_candidates": 10449,
+        "coef_per_10pts": 0.11309549446980749,
+        "se": 0.03334285792586017,
+        "odds_ratio_per_10pts": 1.1197388567116353
       },
       {
         "outlet": "Clash Music",
-        "n_reviews": 2763,
-        "n_candidates": 13101,
-        "coef_per_10pts": -0.18113675970371168,
-        "se": 0.0319479994095789,
-        "odds_ratio_per_10pts": 0.8343212493663247
+        "n_reviews": 2774,
+        "n_candidates": 13130,
+        "coef_per_10pts": -0.17626853855285288,
+        "se": 0.031959478343255354,
+        "odds_ratio_per_10pts": 0.838392812312336
       },
       {
         "outlet": "Drowned In Sound",
@@ -209,15 +209,17 @@
     ]
   },
   "subsample_validation": {
-    "n_items": 10712,
+    "n_items": 10666,
+    "n_items_before_first_prior": 61,
     "k_observed": 3,
-    "mse_no_shrinkage": 70.34859970480083,
-    "mse_unconditional_prior": 45.663717457144415,
-    "mse_coverage_prior": 45.49274625982045,
-    "improvement_pct": 0.3744136632862216,
-    "shrinkage_improvement_pct": 35.089372569233724,
-    "improvement_pct_items_8_to_15_reviews": -0.08165355210700831,
-    "mse_diff_t": -5.184265466131907
+    "walk_forward": true,
+    "mse_no_shrinkage": 67.559826777183,
+    "mse_unconditional_prior": 43.13999939596469,
+    "mse_coverage_prior": 43.166873415608734,
+    "improvement_pct": -0.06229490037163998,
+    "shrinkage_improvement_pct": 36.14548548467508,
+    "improvement_pct_items_8_to_15_reviews": 0.3128018303268254,
+    "mse_diff_t": 0.6249906533485602
   },
   "verdicts": {
     "file_drawer": false,
