@@ -55,40 +55,62 @@ def read_star(html, page_url):
     return None
 
 
-def wait_for_network():
-    while True:
-        try:
-            requests.head('https://www.kirkusreviews.com/robots.txt', timeout=20)
-            return
-        except requests.RequestException:
-            print("  network down; retrying in 60s", flush=True)
-            time.sleep(60)
+# Hosts unrelated to Kirkus, to tell our own network failing apart from
+# Kirkus dropping our connections
+NEUTRAL_HOSTS = ['https://www.wikipedia.org/', 'https://www.google.com/']
 
 
 class Blocked(Exception):
-    """Kirkus refused the request (its firewall blocked this connection on
-    2026-11-29 after ~105 pages at the 10s robots.txt delay). Stop rather
-    than retry or work around it."""
+    """Kirkus refused or dropped our requests. Its firewall blocked this
+    connection on 2026-11-29 after ~105 pages at the 10s robots.txt delay,
+    and again on 2026-11-30 after ~250 pages at one a minute (first by
+    dropping connections, then with 403s). Stop rather than retry or work
+    around it."""
+
+
+def network_up():
+    for url in NEUTRAL_HOSTS:
+        try:
+            requests.head(url, timeout=20)
+            return True
+        except requests.RequestException:
+            pass
+    return False
+
+
+def wait_for_network():
+    while not network_up():
+        print("  network down; retrying in 60s", flush=True)
+        time.sleep(60)
 
 
 def fetch(session, url, delay):
-    """(status, final_url, html); retries server errors and rate limits."""
+    """(status, final_url, html); retries server errors and rate limits.
+
+    Raises Blocked on a 403 or 429, or when Kirkus fails to answer while
+    other sites do: a failed connection only means our network is down if
+    the neutral hosts fail too."""
     attempt = 0
     while True:
         try:
             resp = session.get(url, timeout=60)
+        except requests.ConnectionError as e:
+            # requests' ConnectTimeout is both a ConnectionError and a Timeout
+            if network_up():
+                raise Blocked(f"connection failed while other sites respond: {type(e).__name__}")
+            wait_for_network()      # our network was down; doesn't use up an attempt
+            continue
         except requests.exceptions.Timeout:
             resp = None
-        except requests.ConnectionError:
-            wait_for_network()      # doesn't use up an attempt
-            continue
         attempt += 1
         if resp is not None and resp.status_code in (403, 429):
-            raise Blocked(resp.status_code)
+            raise Blocked(f"HTTP {resp.status_code}")
         if resp is not None and (resp.ok or resp.status_code in (404, 410)):
             return resp.status_code, resp.url, resp.text if resp.ok else ''
         if attempt >= 4:
-            return (resp.status_code if resp is not None else 'timeout'), url, ''
+            if resp is None:
+                raise Blocked("timed out 4 times in a row")
+            return resp.status_code, url, ''
         time.sleep(delay * 3 * attempt)
 
 
@@ -136,7 +158,7 @@ def main():
         except Blocked as e:
             cache = pd.concat([cache, pd.DataFrame(rows, columns=COLUMNS)], ignore_index=True)
             save(cache)
-            raise SystemExit(f"Kirkus refused a request (HTTP {e}) after {i - 1:,} pages this run; "
+            raise SystemExit(f"Kirkus refused or dropped a request ({e}) after {i - 1:,} pages this run; "
                              f"stopping. {len(cache):,} reviews cached.")
         rows.append({'review_url': url, 'fetched_url': final_url, 'http_status': status,
                      'starred': read_star(html, final_url) if html else None,
