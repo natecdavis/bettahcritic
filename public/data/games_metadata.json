@@ -1,7 +1,7 @@
 {
   "category": "games",
-  "updated": "2026-12-04T07:11:35.758105",
-  "total_items": 14485,
+  "updated": "2026-12-05T07:11:17.813422",
+  "total_items": 14487,
   "genres": [
     "2D Beat-'Em-Up",
     "2D Fighting",
@@ -133,7 +133,7 @@
     "coverage_prior": true,
     "excluded_release_types": [],
     "share_reviews_named_critic": 0.0,
-    "hierarchical_variance_explained": 0.12229252307967353,
+    "hierarchical_variance_explained": 0.1206272484183536,
     "diagnostics": {
       "category": "games",
       "generated": "2026-11-30T21:01:18",
