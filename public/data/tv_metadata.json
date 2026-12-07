@@ -1,6 +1,6 @@
 {
   "category": "tv",
-  "updated": "2026-12-06T07:09:07.535179",
+  "updated": "2026-12-07T07:09:07.380560",
   "total_items": 4469,
   "genres": [
     "Action",
@@ -34,7 +34,7 @@
     "coverage_prior": false,
     "excluded_release_types": [],
     "share_reviews_named_critic": 0.9399377069420282,
-    "hierarchical_variance_explained": 0.07108012657318041,
+    "hierarchical_variance_explained": 0.07113378834947659,
     "diagnostics": {
       "category": "tv",
       "generated": "2026-11-30T21:01:10",
