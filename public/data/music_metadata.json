@@ -1,7 +1,7 @@
 {
   "category": "music",
-  "updated": "2026-12-08T07:12:13.807534",
-  "total_items": 19285,
+  "updated": "2026-12-09T07:12:54.945594",
+  "total_items": 19287,
   "genres": [
     "Adult Alternative",
     "Adult Alternative Pop/Rock",
@@ -131,7 +131,7 @@
       "archival"
     ],
     "share_reviews_named_critic": 0.0,
-    "hierarchical_variance_explained": 0.07966967667730873,
+    "hierarchical_variance_explained": 0.0802178998073797,
     "diagnostics": {
       "category": "music",
       "generated": "2026-11-30T21:01:35",
