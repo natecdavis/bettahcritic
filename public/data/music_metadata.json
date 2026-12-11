@@ -1,6 +1,6 @@
 {
   "category": "music",
-  "updated": "2026-12-10T07:12:39.169857",
+  "updated": "2026-12-11T07:11:56.120564",
   "total_items": 19289,
   "genres": [
     "Adult Alternative",
@@ -131,7 +131,7 @@
       "archival"
     ],
     "share_reviews_named_critic": 0.0,
-    "hierarchical_variance_explained": 0.08347616365190291,
+    "hierarchical_variance_explained": 0.07974202658596574,
     "diagnostics": {
       "category": "music",
       "generated": "2026-11-30T21:01:35",

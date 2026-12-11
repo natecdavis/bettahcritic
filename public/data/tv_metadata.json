@@ -1,7 +1,7 @@
 {
   "category": "tv",
-  "updated": "2026-12-10T07:09:54.627909",
-  "total_items": 4470,
+  "updated": "2026-12-11T07:09:16.092360",
+  "total_items": 4471,
   "genres": [
     "Action",
     "Adventure",
@@ -33,8 +33,8 @@
     "label": "TV",
     "coverage_prior": false,
     "excluded_release_types": [],
-    "share_reviews_named_critic": 0.9399531629061435,
-    "hierarchical_variance_explained": 0.0700584573014158,
+    "share_reviews_named_critic": 0.9399402767457836,
+    "hierarchical_variance_explained": 0.06872922010133475,
     "diagnostics": {
       "category": "tv",
       "generated": "2026-11-30T21:01:10",
