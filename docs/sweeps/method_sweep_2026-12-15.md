@@ -192,3 +192,19 @@ joint vs current) is at most 1.0 point.
 **Reporting.** Bonferroni p over the 10 planned comparisons (p × 10), the
 score movement per category (mean and max), and convergence. If the gate
 fails, the model is not changed and rerun.
+
+**Amendment (2026-12-15, before any real-data run).** A synthetic check found
+a problem with the specification. In the simulation, 10 of 30 outlets review
+only items above quality 65, and the true effects are known.
+
+| Item penalty | Bias, selective outlets | Bias, other outlets | Effect RMSE |
+|---|---|---|---|
+| Pre-registered λ_q = σ²/τ² | +0.89 | −0.11 | 1.61 |
+| λ_q = 0 (item fixed effects) | −0.05 | +0.01 | 1.58 |
+
+The pre-registered λ_q pulls item quality toward the mean, so outlets that
+cover only good items absorb the shortfall and look generous. That
+reintroduces the selection bias the joint model is meant to remove. **The
+item penalty is changed to λ_q = 0 (item fixed effects); nothing else
+changes.** The change is made on synthetic evidence only, before real data
+was looked at.
