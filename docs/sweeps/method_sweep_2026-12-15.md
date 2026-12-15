@@ -76,3 +76,39 @@ overstatement predicts. σ² from raw rather than bias-corrected scores pushes
 the same way, so a test of #1 should state in advance whether σ² is also
 recomputed on adjusted scores. The gate written above was set before this run;
 it stands unchanged.
+
+## Pre-registration: test #1, de-noised τ² (written 2026-12-15, before any run)
+
+**Variant (one specification, no alternatives will be tried).** The prior
+describes the quantity that gets shrunk: an item's *bias-corrected* mean. So
+all three prior parameters are computed from bias-corrected reviews (effects
+looked up as of release), with the same half-life (500 days), quarterly grid
+and item set (items with a metascore) as today:
+- grand mean = time-weighted mean of item adjusted means ȳᵢ;
+- σ² = time-weighted mean of within-item variance of adjusted reviews;
+- τ² = time-weighted variance of ȳᵢ − σ² × time-weighted mean of 1/nᵢ (the
+  method-of-moments / Bühlmann–Straub correction for sampling noise), with a
+  floor of 1.0 (as `MIN_TAU_B_SQ` in `tv_show_scores.py`). With the coverage
+  prior (games), the same correction applies to the residual variance.
+
+This answers the open question above: σ² is recomputed on adjusted scores, as
+part of the same variant, not as a separate test.
+
+**Comparison.** The prior test in `validate_settings.py` (3 random reviews per
+item with ≥8, 5 draws), current method vs variant, both at half-life 500.
+
+**Gate, evaluated on items released 2025–2026 only.** Pass if, in at least 4 of
+5 categories, all of these hold:
+1. CRPS is lower than the current method's;
+2. the PIT histogram is flatter: smaller L1 distance from uniform (sum over 10
+   bins of |share − 0.1|);
+3. squared error is not worse by more than 0.1%.
+
+**Reporting.** The full-period results are reported as secondary and are not
+part of the gate. For each category the bootstrap t of the CRPS difference is
+reported, together with a Bonferroni p over the 10 planned comparisons (p × 10).
+This is conservative and stands in for the planned Holm until test #2 exists.
+
+**No tuning.** Code correctness is checked only on synthetic data with a known
+τ². If the gate fails, the variant is not adjusted and rerun; it is recorded as
+failed.
