@@ -1,0 +1,78 @@
+# Method sweep — 2026-12-15
+
+Scope: methods outside the current toolkit that could improve the adjusted scores, screened against `docs/sweeps/project_card.md`. Four parallel research passes: (A+C) broad statistics and ML catalogs, (F) methods from other fields, (B+E) time series and causal inference, (G) evaluation and inference. Nothing was run; no code or scores changed. About 60 methods were triaged and 30 screened in detail.
+
+## Code findings (verified by reading the code, not methods)
+
+1. **τ² is not de-noised.** `scripts/metacritic_adjusted_scores_v2.py:164` sets τ² to the weighted variance of *observed* metascores. That variance still contains sampling noise (≈σ²/n) and critic-mix noise, so between-item variance is overstated and thin items are under-shrunk. Rough size for movies: σ²≈196, median n=13 → ≈15 of τ²≈225 (~7%); larger for TV and books. Found independently by two passes.
+2. **The live effect lookup can include the item itself.** Effects are fitted at quarter-ends from items released before then (`compute_hierarchical_effects.py:82,104`), and the live pipeline looks them up as of the *review* date (`metacritic_adjusted_scores_v2.py:264-279`). A review written after a quarter-end that follows its item's release gets an effect that contains that item's reviews, including the critic's own deviation. This mostly affects sparse critics and pulls their adjusted score slightly back toward the metascore. A docstring already notes it (`analyze_categories.py:242`); `docs/MODEL_SETTINGS.md` does not list it under known gaps. Diagnostic test C already uses release-date lookups.
+3. **The evaluation harness has no clustered uncertainty and no multiplicity control.**
+   - `validate_settings.py:229-236`: the SE treats items as independent, although all of an outlet's reviews share one fitted effect.
+   - About 43 grid t-stats per category are reported with no correction.
+   - `improvement_pct` and the era table carry no SE.
+   - Only point squared error is scored, so shrinkage calibration is never checked.
+4. **The held-out target rewards predicting a critic's lean.** `validate_settings.py:114` adds the held-out review's own effect back into the prediction. That is legitimate for predicting the raw review, but it means the effects test partly scores critic-lean prediction, not only how accurate the displayed item score is.
+
+## Ranked candidates
+
+Ranked by whether the method addresses a named, confirmed weakness and fits the data, then by overfitting risk, then by effort.
+
+| # | Method | Stage | Weakness addressed | Overfit | Effort | Evidence | Strongest reason it fails |
+|---|---|---|---|---|---|---|---|
+| 1 | **De-noised τ²** (Bühlmann–Straub credibility / DerSimonian–Laird moment estimator: τ² = Var(means) − mean(σ²/nᵢ), on adjusted means) | Shrinkage prior | Finding 1 | Low (no new parameters) | 2–3 h, numpy | Bühlmann–Straub (actuarial); DerSimonian & Laird 1986 via metafor docs. UNVERIFIED (primary not read) | Score changes concentrate on 1–4-review items, which held-out review MSE barely weights; σ² from raw scores partly offsets the bias |
+| 2 | **Joint crossed-effects ridge**: score = μ + q_item + b_outlet + b_critic\|outlet + ε, time-weighted, refit quarterly walk-forward. Cheap precursor: a leave-self-out metascore as the effect target | Effects | Circularity (critic's own review in the target), Metacritic's secret weights, metascore revisions; handles outlets that review only prestige items | Low (2–3 variance ratios, fixable from current τ², σ², shrinkage-n) | 1 h precursor; 8–12 h full; scipy.sparse `lsqr`/CG, seconds per quarter | NeurIPS 2014 reviewer calibration (https://ar5iv.labs.arxiv.org/html/2109.09774) VERIFIED; MacKay et al. 2017 (https://pmc.ncbi.nlm.nih.gov/articles/PMC5367308/) VERIFIED; Piech et al. 2013 (https://ar5iv.labs.arxiv.org/html/1307.2579) VERIFIED. Found by 3 of 4 passes | Self-contamination is ~1/13 at the median n; gain may fall under the 0.3% noise floor seen in the grids |
+| 3 | **Calibration scoring**: randomised PIT histogram, Gaussian CRPS / log score on the shrinkage predictive distribution | Evaluation | Finding 3: MSE cannot see a mis-sized τ² (and so cannot judge #1) | Low | ~3 h, scipy.stats | Gneiting & Raftery 2007, JASA (https://apps.dtic.mil/sti/pdfs/ADA459827.pdf). UNVERIFIED beyond abstract | Discretisation and non-normal tails (books) can look like miscalibration with no clean fix |
+| 4 | **Two-way clustered SEs / pigeonhole bootstrap + model confidence set** over the setting grids | Evaluation | Finding 3 | Low; reduces forking paths | 4–8 h, numpy | Owen 2007 pigeonhole bootstrap (https://arxiv.org/pdf/0712.1111) VERIFIED abstract; Hansen–Lunde–Nason 2011 MCS VERIFIED abstract | May just confirm the status quo (the whole grid is in the confidence set) |
+| 5 | **Variance decomposition** (generalizability theory: item / outlet / critic / item×critic / residual) | Diagnostic | Decides whether #6–#7 have anything to capture | Low | ~2 h, almost free from #2 | NeurIPS 2014 decomposition (46% quality / 9% reviewer / 46% noise) VERIFIED | Changes no scores |
+| 6 | **Per-outlet scale (discrimination)** a_o + β_o·q, β shrunk toward 1 | Effects | Offsets are additive only; star-to-100 conversions and compressed-scale critics (e.g. The Complete Review in books) are not corrected | Medium (per outlet), high (per critic) | 5–10 h, numpy ALS | Cao & Stokes 2010 wine-judge bias/discrimination/variation (UNVERIFIED); LSC arXiv 2110.12607 VERIFIED (only modest real-data gain) | Bounded/discrete scales make β < 1 near the ends; confounded with #7 |
+| 7 | **Per-critic reliability weights** 1/σ²_c, inverse-gamma shrunk toward the outlet | Scoring | One σ² for all critics | Medium (prior strength is a forking path) | 4–6 h, numpy | immer HRM docs VERIFIED; Piech PG1 VERIFIED (small gain) | Residual variance is mostly shared item×critic taste; compressed-scale critics would be wrongly upweighted unless #6 is fitted too |
+| 8 | **Local-level Kalman filter for effects** (forward filter only, drift/noise ratio q by maximum likelihood) | Effects | One fixed decay for all; hard outlet n≥10 cutoff; ad hoc n/(n+20); quarterly grid. Combines decay and shrinkage in one posterior | Low (global q) | 6–10 h, numpy | fpp3 §8.1/8.5 (SES = ETS(A,N,N)) VERIFIED; Uto 2022 rater drift (https://pmc.ncbi.nlm.nih.gov/articles/PMC10615980/) VERIFIED | The half-life grid was flat from 125 d to no decay: little drift to capture |
+| 9 | **Damped-trend (Holt) prior mean** | Shrinkage prior | Exponentially weighted mean lags grade inflation; the prior half-life optimum sat at the grid edge, the classic lag-bias signature | Low–medium | 3–4 h | fpp3 §8.2 VERIFIED | Prior half-life changes moved scores only 0.1–0.2 points |
+
+Also screened, lower priority:
+- **Per-review outlet instead of whole-career outlet**, checked with an event study of critics who change outlet. Low risk, 3–5 h. Fixes a documented look-ahead.
+- **Predicting later reviews from the earliest k** instead of random k in test C. Targets the selected early-review set the public actually sees.
+- **SNIPS propensity-weighted evaluation** (Schnabel et al. 2016, VERIFIED). Test B shows little selection outside games.
+- **Split-half reliability across disjoint outlets.** Halves share effect history, which inflates agreement.
+- **Conformal intervals for display.** Changes no scores.
+- **Robust Huber means.** Would squeeze divisiveness.
+- **Ordinal / many-facet Rasch for books.** Thresholds poorly identified at 94% Positive/Rave.
+- **Change-point detection, Koren per-critic drift.** Drift looks small.
+- **Excerpt text embeddings.** High overfitting risk; pull quotes are chosen to match the score.
+- **Heckman selection.** No credible instrument.
+
+## Dropped as already tried or variants of rejected methods
+- Any single global half-life, REML/EB estimation of half-life or shrinkage-n: the grids were flat within 0.3%.
+- MNAR rating models (Marlin–Zemel, Steck), Copas, PET-PEESE, RoBMA: covered by file-drawer tests A/B/C and the coverage prior.
+- Matrix factorisation taste factors, critic×genre or critic×nationality interactions: variants of the genre adjustment the owner removed, and too thin at a median of 13 reviews.
+- Elo/Glicko/TrueSkill (paired comparisons), Dawid–Skene/GLAD/MACE (categorical labels, too few Pans), Wang–Shah (one review per reviewer).
+- DiD, synthetic control, IV, RD at TV's 4-review cutoff, double ML: no treatment question.
+- Kirkus-style external grades: source blocked.
+
+## False-discovery budget
+- **Test at most 2 score-changing methods: #1 (de-noised τ²) and #2 (joint model, leave-self-out precursor first).** Treat #3–#5 as infrastructure, built and checked *before* either test is run, so the tests can actually detect what they target. Build #6–#9 only if #5 shows enough variance for them to capture.
+- **Pre-register before looking.** For each test, write the metric and the gate into `docs/MODEL_SETTINGS.md` first. Suggested gates:
+  - #1: CRPS improves *and* the PIT histogram becomes flatter in ≥4 of 5 categories, with no category's MSE worse by >0.1%.
+  - #2: walk-forward held-out MSE improves with two-way clustered t > 3 in ≥3 of 5 categories, *and* movie scores move less than X points (owner sets X).
+- **Correct for multiplicity.** Use Holm across 2 tests × 5 categories = 10 comparisons. For the record, about 30 methods were screened in this sweep, which is why only 2 go forward.
+- **Held-out period.** No clean holdout exists: the prior half-life was chosen on data through 2026. Develop on items released through 2024, and evaluate the pre-registered gate once on 2025–2026. Any further tuning after that must wait for data arriving after 2026-12-15.
+- **The project's funnel:** walk-forward test in `scripts/validate_settings.py` → owner approval → entry in `docs/MODEL_SETTINGS.md` marked "Fitted" (not "User choice").
+  - #1 next step: add the estimator behind a flag and score it with #3.
+  - #2 next step: implement the leave-self-out target as a `validate_settings.py` variant; only if it clears the gate, build the full joint ridge.
+- **Fixes, not tests.** Findings 2 and 4 are bugs or design notes. Finding 2 can be fixed by looking up effects as of release, which test C already does. It changes scores, so it needs owner approval, and it should be logged as a fix rather than counted against the budget.
+
+## Catalog coverage
+- **Read:** CRAN task views (Bayesian, Psychometrics, MissingData, Robust, MetaAnalysis, MixedModels, MachineLearning) headings and package lists; scikit-learn and statsmodels user-guide tables of contents; fpp3 table of contents and §8.1, 8.2, 8.5; ruptures documentation; The Effect table of contents and chapters 20–22; key papers via ar5iv/PMC.
+- **Table of contents only:** Mixtape.
+- **Unreadable:** several PDFs (CGM 2011, Koren 2009, Atanasiu 2007, Marlin–Zemel), so those citations are UNVERIFIED.
+
+## Follow-up (same day): evaluation upgrades built
+
+Candidates #3 and #4 were added to `scripts/validate_settings.py` and run once
+on all categories. Results are in `docs/MODEL_SETTINGS.md` (Uncertainty and
+calibration). The finding that bears on #1: the prior's predictive intervals
+are too wide in every category (mean z² 0.83–0.92), the direction the τ²
+overstatement predicts. σ² from raw rather than bias-corrected scores pushes
+the same way, so a test of #1 should state in advance whether σ² is also
+recomputed on adjusted scores. The gate written above was set before this run;
+it stands unchanged.

@@ -18,6 +18,34 @@ release). Targets are raw review scores, which no setting can change.
     score against the bias-corrected mean of its other reviews; over a grid of
     prior half-lives. Same random draws for every setting.
 
+Uncertainty. Errors are correlated: every review by one outlet shares that
+outlet's fitted effect, and every item released in the same period shares the
+same prior. So standard errors come from a pigeonhole (product-weight)
+bootstrap (Owen 2007, Ann. Appl. Stat. 1:386): each replicate gives every item,
+every outlet and every release year an independent Poisson(1) weight, and a
+review counts with the product of its weights. This is conservative (it
+slightly overstates variance) but respects the crossed clustering. The effects
+test uses item x outlet x year; the prior test, whose units are items, uses
+item x year. On top of the bootstrap:
+  - t-stats and Holm-adjusted p-values for every grid setting against the
+    default (within each test, and across every test and category at the end;
+    the no-correction / no-shrinkage baselines are references, left out);
+  - a model confidence set (Hansen, Lunde & Nason 2011, Econometrica 79:453),
+    range statistic T_R at 10%: the settings that cannot be told apart from
+    the best;
+  - the minimum detectable effect (2.8 standard errors, i.e. 80% power at a
+    two-sided 5% test) in % of the default's error;
+  - standard errors for the walk-forward selection gain and the era table.
+
+Calibration (prior test only). Squared error scores only the point estimate,
+so it cannot tell whether tau^2 and sigma^2 give uncertainty of the right size.
+The normal-normal model also predicts a distribution for the held-out mean:
+N(B*m0 + (1-B)*obs, (1-B)*sigma^2/k + sigma^2/m), m = number of held-out
+reviews. It is scored with CRPS and log score (proper scoring rules; Gneiting &
+Raftery 2007, JASA 102:359), the mean squared z-score (1 if calibrated), the
+coverage of central 50/80/90% intervals and a 10-bin PIT histogram (flat if
+calibrated).
+
 Choosing the grid point with the lowest error over all years would be the
 in-sample selection the validation is meant to avoid. So each test also runs
 a walk-forward *selection*: in each release year, use whichever setting had
@@ -28,6 +56,7 @@ only for reference.
 Usage:
     python scripts/validate_settings.py                    # all categories
     python scripts/validate_settings.py --categories games movies
+    python scripts/validate_settings.py --boot 500 --out /tmp/validate.json
 """
 
 import argparse
@@ -38,6 +67,8 @@ import os
 
 import numpy as np
 import pandas as pd
+from scipy import sparse
+from scipy.stats import norm
 
 from compute_hierarchical_effects import compute_critic_effects_hierarchical, compute_outlet_effects
 from metacritic_adjusted_scores_v2 import compute_shrinkage_params_ewa
@@ -56,6 +87,9 @@ SUBSAMPLE_K = 3          # prior test, as in analyze_categories.py test C
 SUBSAMPLE_MIN_N = 8
 SUBSAMPLE_DRAWS = 5
 MIN_SELECTION_ITEMS = 300   # walk-forward selection starts once this many earlier items exist
+N_BOOT = 200             # pigeonhole bootstrap replicates (--boot)
+MCS_ALPHA = 0.10         # model confidence set level
+MDE_Z = 2.8              # 1.96 + 0.84: 80% power at a two-sided 5% test
 
 
 def quiet(fn, *a, **kw):
@@ -115,6 +149,23 @@ def loo_errors(rv, eff):
     return (rv['score'].to_numpy(dtype=float) - pred) ** 2
 
 
+def selection_core(year_sum: np.ndarray, year_n: np.ndarray, default_idx: int):
+    """year_sum: (n_years, n_settings) error sums by release year (sorted);
+    year_n: (n_years,) unit counts (or bootstrap weights). Each year uses the
+    setting with the lowest mean error over all earlier years. Returns the
+    picks (index per year, -1 = not evaluated) and the selected / default
+    error sums and the units used."""
+    cum_sum = np.cumsum(year_sum, axis=0) - year_sum
+    cum_n = np.cumsum(year_n) - year_n
+    picks = np.full(len(year_n), -1)
+    ok = cum_n >= MIN_SELECTION_ITEMS
+    picks[ok] = np.argmin(cum_sum[ok] / cum_n[ok, None], axis=1)
+    rows = np.flatnonzero(ok)
+    sel_sum = year_sum[rows, picks[rows]].sum()
+    def_sum = year_sum[rows, default_idx].sum()
+    return picks, sel_sum, def_sum, year_n[rows].sum()
+
+
 def walk_forward_selection(err: pd.DataFrame, years: pd.Series, default) -> dict:
     """err: one row per evaluation unit, one column per setting. Each year uses
     the setting with the lowest mean error over all earlier years."""
@@ -122,17 +173,10 @@ def walk_forward_selection(err: pd.DataFrame, years: pd.Series, default) -> dict
     df['_year'] = years.to_numpy()
     by_year_sum = df.groupby('_year').sum()
     by_year_n = df.groupby('_year').size()
-    cum_sum = by_year_sum.cumsum().shift(1)
-    cum_n = by_year_n.cumsum().shift(1)
-    chosen, sel_sum, def_sum, n_used = {}, 0.0, 0.0, 0
-    for y in by_year_sum.index:
-        if pd.isna(cum_n.loc[y]) or cum_n.loc[y] < MIN_SELECTION_ITEMS:
-            continue
-        pick = (cum_sum.loc[y] / cum_n.loc[y]).idxmin()
-        chosen[int(y)] = pick
-        sel_sum += by_year_sum.loc[y, pick]
-        def_sum += by_year_sum.loc[y, default]
-        n_used += by_year_n.loc[y]
+    picks_idx, sel_sum, def_sum, n_used = selection_core(
+        by_year_sum.to_numpy(dtype=float), by_year_n.to_numpy(dtype=float),
+        list(err.columns).index(default))
+    chosen = {int(y): err.columns[i] for y, i in zip(by_year_sum.index, picks_idx) if i >= 0}
     picks = pd.Series(list(chosen.values()))
     return {
         'years_evaluated': len(chosen),
@@ -145,17 +189,7 @@ def walk_forward_selection(err: pd.DataFrame, years: pd.Series, default) -> dict
     }
 
 
-def era_table(err: pd.DataFrame, years: pd.Series) -> dict:
-    """Mean error per setting within each third of the items (by release)."""
-    cut = pd.qcut(years.rank(method='first'), 3, labels=['early', 'middle', 'late'])
-    eras = {}
-    for era, g in err.groupby(cut.to_numpy(), observed=True):
-        y = years[cut == era]
-        eras[f'{era} ({int(y.min())}-{int(y.max())})'] = g.mean().to_dict()
-    return eras
-
-
-def effects_test(items, reviews):
+def effects_test(items, reviews, n_boot, rng):
     rel = items.set_index('movie_slug')['release']
     n = reviews.groupby('movie_slug').size()
     rv = reviews[reviews['movie_slug'].isin(n[n >= MIN_REVIEWS].index)].copy()
@@ -177,10 +211,15 @@ def effects_test(items, reviews):
     item_err = err.groupby(rv['movie_slug'].to_numpy()).mean()
     years = item_err.index.map(rel).year.to_series(index=item_err.index)
     default = f'hl={DEFAULT_EFFECTS[0]:g} n={DEFAULT_EFFECTS[1] if has_critics else float("inf"):g}'
-    return summarize(item_err, years, default)
+    # Bootstrap structure: review -> item row, review -> outlet code
+    item_code = pd.Index(item_err.index).get_indexer(rv['movie_slug'])
+    outlet_code = pd.factorize(rv['outlet'].fillna(''))[0]
+    replicates = review_level_replicates(err.to_numpy(dtype=float), item_code, outlet_code,
+                                         years.to_numpy(), n_boot, rng)
+    return summarize(item_err, years, default, replicates)
 
 
-def prior_test(items, reviews, cfg):
+def prior_test(items, reviews, cfg, n_boot, rng):
     rel = items.set_index('movie_slug')['release']
     oe = quiet(compute_outlet_effects, reviews, items, DEFAULT_EFFECTS[0])
     ce = quiet(compute_critic_effects_hierarchical, reviews, items, oe, *DEFAULT_EFFECTS)
@@ -201,53 +240,252 @@ def prior_test(items, reviews, cfg):
     eligible = n[(n >= SUBSAMPLE_MIN_N) & n.index.isin(ok[ok].index)].index
     rv_e = rv[rv['movie_slug'].isin(eligible)]
 
-    rng = np.random.default_rng(0)
+    draw_rng = np.random.default_rng(0)
     k = SUBSAMPLE_K
-    draws = []
+    draws, cal_draws = [], []
     for _ in range(SUBSAMPLE_DRAWS):
-        r = rv_e.assign(_u=rng.random(len(rv_e))).sort_values(['movie_slug', '_u'])
+        r = rv_e.assign(_u=draw_rng.random(len(rv_e))).sort_values(['movie_slug', '_u'])
         r['_rank'] = r.groupby('movie_slug').cumcount()
         obs = r[r['_rank'] < k].groupby('movie_slug')['adj'].mean()
         held = r[r['_rank'] >= k].groupby('movie_slug')['adj'].mean()
+        m_held = (n.loc[obs.index] - k).to_numpy(dtype=float)
         row = {'no shrinkage': (obs - held) ** 2}
+        cal = {}
         for h, p in priors.items():
             p = p.loc[obs.index]
             B = (p['sigma_sq'] / k) / (p['sigma_sq'] / k + p['tau_sq'])
             gm = p['grand_mean']
             if cfg.get('coverage_prior'):
                 gm = gm + p['coverage_slope'].fillna(0) * (np.log(n.loc[obs.index]) - p['mean_log_n']).fillna(0)
-            row[f'hl={h:g}'] = (B * gm + (1 - B) * obs - held) ** 2
+            mu = B * gm + (1 - B) * obs
+            row[f'hl={h:g}'] = (mu - held) ** 2
+            sd = np.sqrt((1 - B) * p['sigma_sq'] / k + p['sigma_sq'] / m_held)
+            cal[f'hl={h:g}'] = gaussian_scores(held.to_numpy(), mu.to_numpy(), sd.to_numpy())
+        p = priors[DEFAULT_PRIOR].loc[obs.index]
+        sd0 = np.sqrt(p['sigma_sq'] / k + p['sigma_sq'] / m_held)
+        cal['no shrinkage'] = gaussian_scores(held.to_numpy(), obs.to_numpy(), sd0.to_numpy())
         draws.append(pd.DataFrame(row))
+        cal_draws.append((obs.index, cal))
     err = pd.concat(draws).groupby(level=0).mean()     # one unit per item, averaged over draws
     years = err.index.map(rel).year.to_series(index=err.index)
-    return summarize(err, years, f'hl={DEFAULT_PRIOR:g}')
+    item_code = pd.Index(err.index).get_indexer
+    weights = list(item_level_replicates(len(err), years.to_numpy(), n_boot, rng))
+    E = err.to_numpy(dtype=float)
+    result = summarize(err, years, f'hl={DEFAULT_PRIOR:g}', ((E, w) for w in weights))
+    result['calibration'] = calibration_summary(cal_draws, err.index, item_code,
+                                                f'hl={DEFAULT_PRIOR:g}', weights)
+    return result
 
 
-def summarize(err, years, default):
+def poisson_weights(n_levels, n_boot, rng):
+    return rng.poisson(1.0, size=(n_boot, n_levels)).astype(float)
+
+
+def item_level_replicates(n_items, years, n_boot, rng):
+    """Yield one weight vector per replicate: item weight x release-year weight."""
+    year_code = pd.factorize(years)[0]
+    wi = poisson_weights(n_items, n_boot, rng)
+    wy = poisson_weights(year_code.max() + 1, n_boot, rng)
+    for b in range(n_boot):
+        yield wi[b] * wy[b, year_code]
+
+
+def review_level_replicates(rev_err, item_code, outlet_code, item_years, n_boot, rng):
+    """Yield (item_err, item_weight) per replicate. Within an item, reviews are
+    weighted by their outlet's bootstrap weight; the item itself gets item x
+    release-year weight. Items whose reviews all got outlet weight 0 drop out."""
+    n_items = len(item_years)
+    year_code = pd.factorize(item_years)[0]
+    wi = poisson_weights(n_items, n_boot, rng)
+    wy = poisson_weights(year_code.max() + 1, n_boot, rng)
+    wo = poisson_weights(outlet_code.max() + 1, n_boot, rng)
+    cols = np.arange(len(item_code))
+    for b in range(n_boot):
+        w_rev = wo[b, outlet_code]
+        M = sparse.csr_matrix((w_rev, (item_code, cols)), shape=(n_items, len(item_code)))
+        tot = np.asarray(M.sum(axis=1)).ravel()
+        with np.errstate(invalid='ignore', divide='ignore'):
+            ie = (M @ rev_err) / tot[:, None]
+        w_item = np.where(tot > 0, wi[b] * wy[b, year_code], 0.0)
+        yield np.nan_to_num(ie), w_item
+
+
+def holm(pvals: dict) -> dict:
+    """Holm step-down adjusted p-values."""
+    keys = [k for k, v in pvals.items() if v is not None and not np.isnan(v)]
+    order = sorted(keys, key=lambda k: pvals[k])
+    m, running, out = len(order), 0.0, {}
+    for i, k in enumerate(order):
+        running = max(running, min(1.0, (m - i) * pvals[k]))
+        out[k] = running
+    return out
+
+
+def model_confidence_set(point: np.ndarray, boot: np.ndarray, names, alpha=MCS_ALPHA) -> dict:
+    """Hansen-Lunde-Nason MCS with the range statistic T_R = max |d_ij|/se_ij
+    over pairs. point: (S,) mean losses; boot: (B, S) bootstrap mean losses.
+    While the hypothesis "all surviving settings are equally good" is
+    rejected, drop the setting with the largest max_j t_ij. Returns the
+    surviving set and each setting's MCS p-value."""
+    d = point[:, None] - point[None, :]
+    db = boot[:, :, None] - boot[:, None, :]
+    se = db.std(axis=0)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        t = np.where(se > 0, d / se, 0.0)
+        t_star = np.where(se > 0, (db - d) / se, 0.0)
+    alive = list(range(len(names)))
+    pvals, p_run = {}, 0.0
+    while len(alive) > 1:
+        sub = np.ix_(alive, alive)
+        T = np.abs(t[sub]).max()
+        Tb = np.abs(t_star[(slice(None),) + sub]).reshape(len(boot), -1).max(axis=1)
+        p_run = max(p_run, float(np.mean(Tb >= T)))
+        if p_run >= alpha:
+            break
+        worst = alive[int(np.argmax(t[sub].max(axis=1)))]
+        pvals[names[worst]] = round(p_run, 3)
+        alive.remove(worst)
+    for i in alive:
+        pvals[names[i]] = 1.0 if len(alive) == 1 else round(p_run, 3)
+    return {'alpha': alpha, 'statistic': 'T_R', 'set': [names[i] for i in alive], 'p_values': pvals}
+
+
+def summarize(err, years, default, replicates):
+    """replicates: iterable of (unit_err array aligned with err, unit weights)."""
     mse = err.mean()
     best = mse.idxmin()
     d = err.sub(err[default], axis=0)
-    se = d.std() / np.sqrt(len(d))
+    se_naive = d.std() / np.sqrt(len(d))
+    names = list(err.columns)
+    di = names.index(default)
+    grid = [i for i, c in enumerate(names) if c.startswith('hl=')]
+    grid_names = [names[i] for i in grid]
+    gdi = grid.index(di)
+
+    yr = years.to_numpy()
+    year_vals, year_code = np.unique(yr, return_inverse=True)
+    cut = pd.qcut(years.rank(method='first'), 3, labels=['early', 'middle', 'late']).to_numpy()
+    era_labels = {era: f'{era} ({int(yr[cut == era].min())}-{int(yr[cut == era].max())})'
+                  for era in ['early', 'middle', 'late']}
+
+    boot_mean, boot_sel, boot_era = [], [], {e: [] for e in era_labels}
+    for E, w in replicates:
+        W = w.sum()
+        boot_mean.append(w @ E / W)
+        ys = np.zeros((len(year_vals), E.shape[1]))
+        np.add.at(ys, year_code, w[:, None] * E)
+        yn = np.bincount(year_code, weights=w, minlength=len(year_vals))
+        _, sel, dsum, _ = selection_core(ys[:, grid], yn, gdi)
+        boot_sel.append(100 * (1 - sel / dsum) if dsum else np.nan)
+        for e in era_labels:
+            m = cut == e
+            we = w[m]
+            boot_era[e].append(we @ E[m] / we.sum() if we.sum() > 0 else np.full(E.shape[1], np.nan))
+    boot_mean = np.array(boot_mean)
+    boot_d = boot_mean - boot_mean[:, [di]]
+    se = pd.Series(boot_d.std(axis=0), index=names)
+    t = d.mean() / se.replace(0, np.nan)
+    p = pd.Series(2 * norm.sf(np.abs(t.to_numpy())), index=names)
+    p_dict = {k: float(v) for k, v in p.items() if k != default and not np.isnan(v)}
+    p_holm = holm({k: v for k, v in p_dict.items() if k.startswith('hl=')})  # baselines are references
+    pct_se = 100 * se / mse[default]
+
+    era_out = {}
+    for e, lab in era_labels.items():
+        be = np.array(boot_era[e])
+        m = cut == e
+        em = err[m].mean()
+        era_out[lab] = {
+            c: {'mse': round(float(em[c]), 3),
+                'vs_default_pct': round(float(100 * (em[c] / em[default] - 1)), 2),
+                'vs_default_pct_se': round(float(100 * np.nanstd(be[:, i] - be[:, di]) / em[default]), 2)}
+            for i, c in enumerate(names)}
+
+    wf = walk_forward_selection(err[grid_names], years, default)
+    boot_sel = np.array(boot_sel)
+    wf['improvement_pct_se'] = round(float(np.nanstd(boot_sel)), 3)
+    wf['improvement_pct_ci90'] = [round(float(x), 3) for x in np.nanpercentile(boot_sel, [5, 95])]
+
     return {
         'n_items': int(len(err)),
         'default': default,
+        'n_boot': int(len(boot_mean)),
         'mse': mse.round(3).to_dict(),
         'vs_default_pct': (100 * (mse / mse[default] - 1)).round(2).to_dict(),
-        'vs_default_t': (d.mean() / se.replace(0, np.nan)).round(1).to_dict(),
+        'vs_default_pct_se': pct_se.round(3).to_dict(),
+        'vs_default_t': t.round(1).to_dict(),
+        'vs_default_t_naive': (d.mean() / se_naive.replace(0, np.nan)).round(1).to_dict(),
+        'vs_default_p': {k: float(f'{v:.3g}') for k, v in p_dict.items()},
+        'vs_default_p_holm': {k: float(f'{v:.3g}') for k, v in p_holm.items()},   # grid settings only
+        'mde_pct': round(float(MDE_Z * np.nanmedian(pct_se.drop(default).to_numpy())), 3),
         'hindsight_best': best,
         'hindsight_best_vs_default_pct': round(float(100 * (mse[best] / mse[default] - 1)), 2),
-        'by_era_mse': {k: {c: round(v, 3) for c, v in row.items()} for k, row in era_table(err, years).items()},
-        'walk_forward_selection': walk_forward_selection(err.drop(columns=[c for c in err.columns
-                                                                            if not c.startswith('hl=')]),
-                                                         years, default),
+        'model_confidence_set': model_confidence_set(mse[grid_names].to_numpy(),
+                                                     boot_mean[:, grid], grid_names),
+        'by_era': era_out,
+        'walk_forward_selection': wf,
     }
+
+
+def gaussian_scores(y, mu, sd):
+    """Per-unit Gaussian predictive scores: CRPS, log score (negative log
+    density, lower is better), z^2, PIT and central-interval hits."""
+    z = (y - mu) / sd
+    crps = sd * (z * (2 * norm.cdf(z) - 1) + 2 * norm.pdf(z) - 1 / np.sqrt(np.pi))
+    pit = norm.cdf(z)
+    return {'crps': crps, 'log_score': -norm.logpdf(y, mu, sd), 'z2': z ** 2, 'pit': pit,
+            'cover50': np.abs(z) <= norm.ppf(0.75), 'cover80': np.abs(z) <= norm.ppf(0.90),
+            'cover90': np.abs(z) <= norm.ppf(0.95)}
+
+
+def calibration_summary(cal_draws, units, item_code, default, weights):
+    """Average each score over draws per item, then over items; bootstrap SE
+    of the CRPS difference from the default; PIT histogram over all draws."""
+    settings = list(cal_draws[0][1])
+    n_units = len(units)
+    per_item = {s: {} for s in settings}
+    pits = {s: [] for s in settings}
+    for idx, cal in cal_draws:
+        code = item_code(idx)
+        for s in settings:
+            for metric, v in cal[s].items():
+                if metric == 'pit':
+                    pits[s].append(np.asarray(v))
+                    continue
+                acc = per_item[s].setdefault(metric, [np.zeros(n_units), np.zeros(n_units)])
+                np.add.at(acc[0], code, np.asarray(v, dtype=float))
+                np.add.at(acc[1], code, 1)
+    means = {s: {m: a[0] / a[1] for m, a in per_item[s].items()} for s in settings}
+    crps = np.column_stack([means[s]['crps'] for s in settings])
+    point = crps.mean(axis=0)
+    di = settings.index(default)
+    boot = np.array([w @ crps / w.sum() for w in weights])
+    se = (boot - boot[:, [di]]).std(axis=0)
+    out = {}
+    for i, s in enumerate(settings):
+        hist = np.histogram(np.concatenate(pits[s]), bins=10, range=(0, 1))[0]
+        out[s] = {
+            'crps': round(float(point[i]), 4),
+            'crps_vs_default_pct': round(float(100 * (point[i] / point[di] - 1)), 2),
+            'crps_vs_default_t': (round(float((point[i] - point[di]) / se[i]), 1) if se[i] > 0 else None),
+            'log_score': round(float(means[s]['log_score'].mean()), 4),
+            'mean_z2': round(float(means[s]['z2'].mean()), 3),
+            'coverage_50': round(float(means[s]['cover50'].mean()), 3),
+            'coverage_80': round(float(means[s]['cover80'].mean()), 3),
+            'coverage_90': round(float(means[s]['cover90'].mean()), 3),
+            'pit_hist': [round(float(x), 3) for x in hist / hist.sum()],
+        }
+    return out
 
 
 def main():
     p = argparse.ArgumentParser(description='Walk-forward validation of half-lives and critic shrinkage')
     p.add_argument('--categories', nargs='*', default=None)
     p.add_argument('--out', default=None, help='JSON output path (default: print only)')
+    p.add_argument('--boot', type=int, default=N_BOOT, help='bootstrap replicates (default %(default)s)')
+    p.add_argument('--seed', type=int, default=1, help='bootstrap seed')
     args = p.parse_args()
+    rng = np.random.default_rng(args.seed)
     with open(CONFIG_PATH) as f:
         config = {k: v for k, v in json.load(f).items() if not k.startswith('_')}
     out = {}
@@ -255,14 +493,41 @@ def main():
         cfg = config[cat]
         print(f"\n=== {cat}")
         items, reviews = load(cfg)
-        res = {'effects': effects_test(items, reviews), 'prior': prior_test(items, reviews, cfg)}
+        res = {'effects': effects_test(items, reviews, args.boot, rng),
+               'prior': prior_test(items, reviews, cfg, args.boot, rng)}
         for name, r in res.items():
             w = r['walk_forward_selection']
-            print(f"  {name}: default {r['default']}; hindsight best {r['hindsight_best']} "
-                  f"({r['hindsight_best_vs_default_pct']:+.2f}% MSE); walk-forward selection "
-                  f"{-w['improvement_pct']:+.2f}% vs default over {w['years_evaluated']} years, "
-                  f"most chosen {w['most_chosen']}")
+            b = r['hindsight_best']
+            print(f"  {name}: default {r['default']}; hindsight best {b} "
+                  f"({r['hindsight_best_vs_default_pct']:+.2f}% MSE, se {r['vs_default_pct_se'][b]:.2f}, "
+                  f"Holm p {r['vs_default_p_holm'].get(b, 1.0):.3g}); walk-forward selection "
+                  f"{-w['improvement_pct']:+.2f}% (se {w['improvement_pct_se']:.2f}) vs default over "
+                  f"{w['years_evaluated']} years, most chosen {w['most_chosen']}")
+            print(f"    MDE {r['mde_pct']:.2f}%; model confidence set ({len(r['model_confidence_set']['set'])}"
+                  f" of {len(r['model_confidence_set']['p_values'])}): {r['model_confidence_set']['set']}")
+            if 'calibration' in r:
+                c = r['calibration'][r['default']]
+                print(f"    calibration of default: mean z^2 {c['mean_z2']:.2f} (1 = calibrated), "
+                      f"coverage 50/80/90% = {c['coverage_50']:.2f}/{c['coverage_80']:.2f}/{c['coverage_90']:.2f}, "
+                      f"PIT {c['pit_hist']}")
         out[cat] = res
+    # Holm across every test, category and setting compared with its default
+    # (grid settings only; the no-correction / no-shrinkage baselines are references)
+    family, sign = {}, {}
+    for cat, res in out.items():
+        for name, r in res.items():
+            for s, p in r['vs_default_p'].items():
+                if s.startswith('hl='):
+                    family[f'{cat}/{name}/{s}'] = p
+                    sign[f'{cat}/{name}/{s}'] = r['vs_default_pct'][s]
+    adj = holm(family)
+    better = {k: round(v, 4) for k, v in adj.items() if v < 0.05 and sign[k] < 0}
+    worse = {k: round(v, 4) for k, v in adj.items() if v < 0.05 and sign[k] > 0}
+    out['_multiplicity'] = {'family_size': len(family), 'holm_better_than_default_at_5pct': better,
+                            'holm_worse_than_default_at_5pct': worse}
+    print(f"\nHolm across all {len(family)} grid comparisons with the default: "
+          f"{len(better)} significantly better" + (f" {sorted(better)}" if better else '') +
+          f", {len(worse)} significantly worse")
     if args.out:
         with open(args.out, 'w') as f:
             json.dump(out, f, indent=1, default=str)

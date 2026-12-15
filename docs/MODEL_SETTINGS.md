@@ -105,7 +105,62 @@ setting walk-forward: each year uses whichever value did best on earlier years.
   seeing the results, to avoid choosing in-sample. The switch moved scores by
   0.1–0.2 points on average (max 3.1, books).
 
+### Uncertainty and calibration (added 2026-12-15)
+
+The figures above came without valid error bars: the standard errors treated
+items as independent, though every review by one outlet shares that outlet's
+fitted effect, and about 43 settings were compared per category with no
+correction. Since 2026-12-15 the script also reports, for each test:
+
+- standard errors from a pigeonhole bootstrap (`--boot`, default 200), which
+  resamples items, outlets and release years independently (item × year for
+  the prior test). It is conservative;
+- Holm-adjusted p-values against the default, within each test and across all
+  categories and tests (grid settings only);
+- a model confidence set (10%, range statistic): the settings that cannot be
+  told apart from the best;
+- the minimum detectable effect (2.8 standard errors) in % of the default's
+  error, and standard errors for the walk-forward selection gain and the
+  era table;
+- calibration of the prior test's predictive distribution for the held-out
+  mean: CRPS, log score, mean squared z (1 if calibrated), coverage of
+  50/80/90% intervals and a PIT histogram. Squared error alone cannot tell
+  whether τ² and σ² give uncertainty of the right size.
+
+First run (2026-12-15, 200 replicates, data through 2026-12-15):
+
+- Clustered t-stats are about a third of the old independent-items ones
+  (e.g. movies effects best: −3.3 vs −9.5). Across all 158 grid comparisons,
+  Holm finds only two settings better than the default (books effects,
+  shrinkage 10 at half-life 500 and 1000) and 47 worse.
+- Minimum detectable effect is 0.4–1.3% of error, so the earlier 0.1–0.3%
+  differences are mostly below what the data can resolve.
+- Games and music are the exception: the default (500 days) is outside the
+  confidence set for both the effect half-life and the prior half-life, where
+  only 125–250 days remain. Walk-forward selection gains for games and music
+  effects have 90% intervals above zero, but they are small (≈0.3%).
+- Calibration: in every category the default prior's predictive intervals are
+  too wide (mean z² 0.83–0.92, 90% intervals cover 91–93%, hump-shaped PIT).
+  This fits the τ² overstatement in the known gaps, and σ² is taken from raw
+  rather than bias-corrected scores, which also inflates it. Shorter prior
+  half-lives are better calibrated, and CRPS prefers 250 days in all five
+  categories (−0.07% to −0.49%).
+- No setting was changed on the basis of this run.
+
+Settings judged with these tools are fixed in advance: see
+`docs/sweeps/method_sweep_2026-12-15.md` (false-discovery budget).
+
 ## Known gaps
+
+- Effects are looked up as of the *review* date in the live pipeline
+  (`metacritic_adjusted_scores_v2.py`), but fitted at quarter-ends from items
+  released before then. A review written after a quarter-end that follows
+  its item's release gets an effect that already includes that item's
+  reviews, including the critic's own. Validation and diagnostics look up as
+  of release, so they don't have this leak.
+- τ² is the variance of observed metascores (`compute_shrinkage_params_ewa`),
+  which still contains within-item sampling noise, so it overstates
+  between-item variance and thin items are shrunk slightly too little.
 
 - The validation grids themselves (which values to try) were chosen by
   judgment. The prior half-life choice (500) was made after seeing results
