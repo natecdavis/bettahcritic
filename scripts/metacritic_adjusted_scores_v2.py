@@ -33,6 +33,10 @@ POLARIZATION_PRIOR_STRENGTH = 10.0
 # half-lives predicted held-out reviews better in every category.
 PRIOR_HALFLIFE_DAYS = 500
 
+# Floor on the de-noised tau² (experimental adjusted_reviews option of
+# compute_shrinkage_params_ewa), as MIN_TAU_B_SQ in tv_show_scores.py.
+DENOISED_TAU_SQ_FLOOR = 1.0
+
 
 def shrinkage_cache_path(output_dir: str, halflife_days: float = PRIOR_HALFLIFE_DAYS,
                          coverage_prior: bool = False) -> str:
@@ -110,6 +114,7 @@ def compute_shrinkage_params_ewa(
     movies_df: pd.DataFrame,
     halflife_days: float = PRIOR_HALFLIFE_DAYS,
     coverage_prior: bool = False,
+    adjusted_reviews: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
     Compute time-varying shrinkage parameters (sigma², tau², grand_mean).
@@ -121,6 +126,14 @@ def compute_shrinkage_params_ewa(
     This is the correction for a file-drawer effect, where sparsely reviewed
     items are worse than their few published reviews suggest. Without it the
     slope is 0 and the parameters are exactly the unconditional ones.
+
+    adjusted_reviews (experimental, method sweep #1; columns movie_slug, adj):
+    compute the prior from the bias-corrected scores that actually get shrunk,
+    and de-noise tau². grand_mean and sigma² come from item means and
+    within-item variances of adjusted reviews, and tau² = weighted variance
+    of the item means − sigma² × weighted mean of 1/n (method of moments /
+    Bühlmann–Straub), floored at DENOISED_TAU_SQ_FLOOR. Without it, the
+    original raw-metascore parameters are returned unchanged.
     """
     ewa = ExponentialWeightedStats(halflife_days)
     
@@ -128,13 +141,22 @@ def compute_shrinkage_params_ewa(
     movies['date'] = pd.to_datetime(movies['release_date'], errors='coerce')
     movies = movies.dropna(subset=['date', 'metascore'])
     
-    # Compute within-movie variance for each movie
-    movie_vars = reviews_df.groupby('movie_slug')['score'].var().dropna()
-    movies = movies.merge(
-        movie_vars.reset_index().rename(columns={'score': 'within_var'}),
-        on='movie_slug',
-        how='left'
-    )
+    denoise = adjusted_reviews is not None
+    if denoise:
+        g = adjusted_reviews.dropna(subset=['adj']).groupby('movie_slug')['adj']
+        stats = pd.DataFrame({'_y': g.mean(), 'within_var': g.var(), '_n_adj': g.size()})
+        movies = movies.merge(stats, left_on='movie_slug', right_index=True, how='left')
+        movies = movies.dropna(subset=['_y']).reset_index(drop=True)
+        movies['_inv_n'] = 1.0 / movies['_n_adj']
+    else:
+        # Compute within-movie variance for each movie
+        movie_vars = reviews_df.groupby('movie_slug')['score'].var().dropna()
+        movies = movies.merge(
+            movie_vars.reset_index().rename(columns={'score': 'within_var'}),
+            on='movie_slug',
+            how='left'
+        )
+        movies['_y'] = movies['metascore']
     if coverage_prior:
         n_reviews = reviews_df.groupby('movie_slug').size()
         movies['log_n'] = np.log(movies['movie_slug'].map(n_reviews))
@@ -158,10 +180,10 @@ def compute_shrinkage_params_ewa(
             continue
         
         # Grand mean
-        grand_mean = ewa.weighted_mean(movies['metascore'].values, weights)
+        grand_mean = ewa.weighted_mean(movies['_y'].values, weights)
         
         # Tau² (between-movie variance)
-        tau_sq = ewa.weighted_var(movies['metascore'].values, weights)
+        tau_sq = ewa.weighted_var(movies['_y'].values, weights)
         
         # Sigma² (within-movie variance, averaged)
         valid_var = movies['within_var'].notna()
@@ -169,6 +191,9 @@ def compute_shrinkage_params_ewa(
             movies.loc[valid_var, 'within_var'].values,
             weights[valid_var]
         )
+        noise = sigma_sq * ewa.weighted_mean(movies['_inv_n'].values, weights) if denoise else 0.0
+        if denoise:
+            tau_sq = max(tau_sq - noise, DENOISED_TAU_SQ_FLOOR)
         
         row = {
             'date': as_of_date,
@@ -183,7 +208,7 @@ def compute_shrinkage_params_ewa(
             # Weighted least squares of metascore on log n
             w = weights
             x = movies['log_n'].to_numpy()
-            y = movies['metascore'].to_numpy(dtype=float)
+            y = movies['_y'].to_numpy(dtype=float)
             x_bar = np.average(x, weights=w)
             sxx = np.sum(w * (x - x_bar) ** 2)
             slope = np.sum(w * (x - x_bar) * (y - grand_mean)) / sxx if sxx > 0 else 0.0
@@ -191,7 +216,8 @@ def compute_shrinkage_params_ewa(
             row.update({
                 'coverage_slope': slope,
                 'mean_log_n': x_bar,
-                'tau_sq': np.average(resid ** 2, weights=w),
+                'tau_sq': (max(np.average(resid ** 2, weights=w) - noise, DENOISED_TAU_SQ_FLOOR)
+                           if denoise else np.average(resid ** 2, weights=w)),
             })
 
         results.append(row)

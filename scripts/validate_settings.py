@@ -90,6 +90,9 @@ MIN_SELECTION_ITEMS = 300   # walk-forward selection starts once this many earli
 N_BOOT = 200             # pigeonhole bootstrap replicates (--boot)
 MCS_ALPHA = 0.10         # model confidence set level
 MDE_Z = 2.8              # 1.96 + 0.84: 80% power at a two-sided 5% test
+DENOISED = f'denoised hl={DEFAULT_PRIOR:g}'   # --denoised-tau variant (method sweep #1)
+GATE_FROM_YEAR = 2025    # pre-registered gate: items released 2025-2026 only
+PLANNED_COMPARISONS = 10  # method sweep budget: 2 tests x 5 categories (Bonferroni)
 
 
 def quiet(fn, *a, **kw):
@@ -219,7 +222,7 @@ def effects_test(items, reviews, n_boot, rng):
     return summarize(item_err, years, default, replicates)
 
 
-def prior_test(items, reviews, cfg, n_boot, rng):
+def prior_test(items, reviews, cfg, n_boot, rng, denoised_tau=False):
     rel = items.set_index('movie_slug')['release']
     oe = quiet(compute_outlet_effects, reviews, items, DEFAULT_EFFECTS[0])
     ce = quiet(compute_critic_effects_hierarchical, reviews, items, oe, *DEFAULT_EFFECTS)
@@ -228,13 +231,17 @@ def prior_test(items, reviews, cfg, n_boot, rng):
     rv['adj'] = rv['score'].to_numpy(dtype=float) - review_effects(asof_lookup(rv, ce, oe), DEFAULT_EFFECTS[1])
     n = rv.groupby('movie_slug').size()
 
+    specs = {f'hl={h:g}': dict(halflife_days=h) for h in PRIOR_HALFLIVES}
+    if denoised_tau:
+        # Prior from the bias-corrected scores themselves, tau² de-noised
+        specs[DENOISED] = dict(halflife_days=DEFAULT_PRIOR, adjusted_reviews=rv[['movie_slug', 'adj']])
     priors = {}
-    for h in PRIOR_HALFLIVES:
-        sp = quiet(compute_shrinkage_params_ewa, reviews, items, halflife_days=h,
-                   coverage_prior=bool(cfg.get('coverage_prior')))
+    it = items[['movie_slug', 'release']].sort_values('release', kind='stable')
+    for name, kw in specs.items():
+        sp = quiet(compute_shrinkage_params_ewa, reviews, items,
+                   coverage_prior=bool(cfg.get('coverage_prior')), **kw)
         sp = sp.sort_values('date').rename(columns={'date': 'release'})
-        it = items[['movie_slug', 'release']].sort_values('release', kind='stable')
-        priors[h] = pd.merge_asof(it, sp, on='release', direction='backward').set_index('movie_slug')
+        priors[name] = pd.merge_asof(it, sp, on='release', direction='backward').set_index('movie_slug')
     ok = pd.concat([p[['grand_mean', 'tau_sq', 'sigma_sq']].notna().all(axis=1) for p in priors.values()],
                    axis=1).all(axis=1)
     eligible = n[(n >= SUBSAMPLE_MIN_N) & n.index.isin(ok[ok].index)].index
@@ -251,17 +258,17 @@ def prior_test(items, reviews, cfg, n_boot, rng):
         m_held = (n.loc[obs.index] - k).to_numpy(dtype=float)
         row = {'no shrinkage': (obs - held) ** 2}
         cal = {}
-        for h, p in priors.items():
+        for name, p in priors.items():
             p = p.loc[obs.index]
             B = (p['sigma_sq'] / k) / (p['sigma_sq'] / k + p['tau_sq'])
             gm = p['grand_mean']
             if cfg.get('coverage_prior'):
                 gm = gm + p['coverage_slope'].fillna(0) * (np.log(n.loc[obs.index]) - p['mean_log_n']).fillna(0)
             mu = B * gm + (1 - B) * obs
-            row[f'hl={h:g}'] = (mu - held) ** 2
+            row[name] = (mu - held) ** 2
             sd = np.sqrt((1 - B) * p['sigma_sq'] / k + p['sigma_sq'] / m_held)
-            cal[f'hl={h:g}'] = gaussian_scores(held.to_numpy(), mu.to_numpy(), sd.to_numpy())
-        p = priors[DEFAULT_PRIOR].loc[obs.index]
+            cal[name] = gaussian_scores(held.to_numpy(), mu.to_numpy(), sd.to_numpy())
+        p = priors[f'hl={DEFAULT_PRIOR:g}'].loc[obs.index]
         sd0 = np.sqrt(p['sigma_sq'] / k + p['sigma_sq'] / m_held)
         cal['no shrinkage'] = gaussian_scores(held.to_numpy(), obs.to_numpy(), sd0.to_numpy())
         draws.append(pd.DataFrame(row))
@@ -274,7 +281,62 @@ def prior_test(items, reviews, cfg, n_boot, rng):
     result = summarize(err, years, f'hl={DEFAULT_PRIOR:g}', ((E, w) for w in weights))
     result['calibration'] = calibration_summary(cal_draws, err.index, item_code,
                                                 f'hl={DEFAULT_PRIOR:g}', weights)
+    if denoised_tau:
+        result['denoised_tau_test'] = denoised_gate(err, years, cal_draws, item_code, weights)
     return result
+
+
+def denoised_gate(err, years, cal_draws, item_code, weights):
+    """Pre-registered comparison (docs/sweeps/method_sweep_2026-12-15.md):
+    de-noised prior vs current, both at the default half-life. Gate period =
+    items released GATE_FROM_YEAR or later; the full period is secondary."""
+    base, var = f'hl={DEFAULT_PRIOR:g}', DENOISED
+    n_units = len(err)
+    crps = {s: np.zeros(n_units) for s in (base, var)}
+    cnt = np.zeros(n_units)
+    pit_units, pits = [], {s: [] for s in (base, var)}
+    for idx, cal in cal_draws:
+        code = item_code(idx)
+        np.add.at(cnt, code, 1)
+        pit_units.append(code)
+        for s in (base, var):
+            np.add.at(crps[s], code, np.asarray(cal[s]['crps'], dtype=float))
+            pits[s].append(np.asarray(cal[s]['pit']))
+    crps = {s: v / cnt for s, v in crps.items()}
+    pit_units = np.concatenate(pit_units)
+    pits = {s: np.concatenate(v) for s, v in pits.items()}
+    yr = years.to_numpy()
+    out = {}
+    for period, mask in [(f'gate ({GATE_FROM_YEAR}+)', yr >= GATE_FROM_YEAR), ('full (secondary)', np.ones(n_units, bool))]:
+        res = {'n_items': int(mask.sum())}
+        if mask.sum() == 0:
+            out[period] = res
+            continue
+        pm = mask[pit_units]
+        for s in (base, var):
+            h = np.histogram(pits[s][pm], bins=10, range=(0, 1))[0]
+            res[s] = {'mse': round(float(err.loc[mask, s].mean()), 4),
+                      'crps': round(float(crps[s][mask].mean()), 4),
+                      'pit_l1': round(float(np.abs(h / h.sum() - 0.1).sum()), 4),
+                      'pit_hist': [round(float(x), 3) for x in h / h.sum()]}
+        d = crps[var][mask] - crps[base][mask]
+        boot = np.array([(w[mask] @ d) / w[mask].sum() for w in weights if w[mask].sum() > 0])
+        se = boot.std()
+        t = float(d.mean() / se) if se > 0 else np.nan
+        p = float(2 * norm.sf(abs(t)))
+        mse_pct = 100 * (res[var]['mse'] / res[base]['mse'] - 1)
+        res.update({
+            'crps_vs_current_pct': round(float(100 * (res[var]['crps'] / res[base]['crps'] - 1)), 3),
+            'crps_t': round(t, 2),
+            'crps_p_bonferroni': round(min(1.0, p * PLANNED_COMPARISONS), 4),
+            'mse_vs_current_pct': round(float(mse_pct), 3),
+            'criteria': {'crps_lower': res[var]['crps'] < res[base]['crps'],
+                         'pit_flatter': res[var]['pit_l1'] < res[base]['pit_l1'],
+                         'mse_not_worse_0.1pct': mse_pct <= 0.1},
+        })
+        res['passes'] = all(res['criteria'].values())
+        out[period] = res
+    return out
 
 
 def poisson_weights(n_levels, n_boot, rng):
@@ -484,6 +546,8 @@ def main():
     p.add_argument('--out', default=None, help='JSON output path (default: print only)')
     p.add_argument('--boot', type=int, default=N_BOOT, help='bootstrap replicates (default %(default)s)')
     p.add_argument('--seed', type=int, default=1, help='bootstrap seed')
+    p.add_argument('--denoised-tau', action='store_true',
+                   help='also run the pre-registered de-noised tau^2 test (method sweep #1)')
     args = p.parse_args()
     rng = np.random.default_rng(args.seed)
     with open(CONFIG_PATH) as f:
@@ -494,13 +558,13 @@ def main():
         print(f"\n=== {cat}")
         items, reviews = load(cfg)
         res = {'effects': effects_test(items, reviews, args.boot, rng),
-               'prior': prior_test(items, reviews, cfg, args.boot, rng)}
+               'prior': prior_test(items, reviews, cfg, args.boot, rng, args.denoised_tau)}
         for name, r in res.items():
             w = r['walk_forward_selection']
             b = r['hindsight_best']
             print(f"  {name}: default {r['default']}; hindsight best {b} "
                   f"({r['hindsight_best_vs_default_pct']:+.2f}% MSE, se {r['vs_default_pct_se'][b]:.2f}, "
-                  f"Holm p {r['vs_default_p_holm'].get(b, 1.0):.3g}); walk-forward selection "
+                  f"Holm p {r['vs_default_p_holm'].get(b, float('nan')):.3g}); walk-forward selection "
                   f"{-w['improvement_pct']:+.2f}% (se {w['improvement_pct_se']:.2f}) vs default over "
                   f"{w['years_evaluated']} years, most chosen {w['most_chosen']}")
             print(f"    MDE {r['mde_pct']:.2f}%; model confidence set ({len(r['model_confidence_set']['set'])}"
@@ -510,11 +574,29 @@ def main():
                 print(f"    calibration of default: mean z^2 {c['mean_z2']:.2f} (1 = calibrated), "
                       f"coverage 50/80/90% = {c['coverage_50']:.2f}/{c['coverage_80']:.2f}/{c['coverage_90']:.2f}, "
                       f"PIT {c['pit_hist']}")
+        if 'denoised_tau_test' in res['prior']:
+            for period, g in res['prior']['denoised_tau_test'].items():
+                if 'passes' not in g:
+                    continue
+                print(f"    de-noised tau^2, {period}, {g['n_items']} items: CRPS {g['crps_vs_current_pct']:+.3f}% "
+                      f"(t {g['crps_t']}), PIT L1 {g[f'hl={DEFAULT_PRIOR:g}']['pit_l1']:.3f} -> "
+                      f"{g[DENOISED]['pit_l1']:.3f}, MSE {g['mse_vs_current_pct']:+.3f}%: "
+                      f"{'PASS' if g['passes'] else 'fail'} {g['criteria']}")
         out[cat] = res
+    if args.denoised_tau:
+        gates = {c: r['prior']['denoised_tau_test'] for c, r in out.items()}
+        key = f'gate ({GATE_FROM_YEAR}+)'
+        n_pass = sum(bool(g[key].get('passes')) for g in gates.values())
+        out['_denoised_tau_verdict'] = {'categories_passing': n_pass, 'of': len(gates),
+                                        'needed': 4, 'passes': n_pass >= 4}
+        print(f"\nDe-noised tau^2 gate: {n_pass} of {len(gates)} categories pass (needed 4): "
+              f"{'PASS' if n_pass >= 4 else 'FAIL'}")
     # Holm across every test, category and setting compared with its default
     # (grid settings only; the no-correction / no-shrinkage baselines are references)
     family, sign = {}, {}
     for cat, res in out.items():
+        if cat.startswith('_'):
+            continue
         for name, r in res.items():
             for s, p in r['vs_default_p'].items():
                 if s.startswith('hl='):

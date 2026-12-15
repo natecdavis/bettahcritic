@@ -112,3 +112,33 @@ This is conservative and stands in for the planned Holm until test #2 exists.
 **No tuning.** Code correctness is checked only on synthetic data with a known
 τ². If the gate fails, the variant is not adjusted and rerun; it is recorded as
 failed.
+
+## Result: test #1, de-noised τ² — FAILED the gate (run 2026-12-15)
+
+`python scripts/validate_settings.py --denoised-tau --boot 200`, run once.
+A reporting crash after the verdict was fixed, and the identical
+(deterministic) rerun wrote the JSON. The variant was not changed.
+
+| Gate period (2025–26) | items | CRPS | t | PIT L1, current → new | squared error | gate |
+|---|---|---|---|---|---|---|
+| Movies | 778 | −0.36% | −0.7 | 0.102 → 0.065 | −0.53% | pass |
+| TV | 343 | −0.28% | −0.9 | 0.098 → 0.098 (tie, not flatter) | −0.41% | fail |
+| Games | 820 | −0.39% | −4.5 | 0.191 → 0.150 | −0.13% | pass |
+| Music | 389 | −1.14% | −0.9 | 0.096 → 0.141 | −1.79% | fail |
+| Books | 491 | −2.61% | −2.1 | 0.241 → 0.327 | −3.47% | fail |
+
+**Verdict: 2 of 5 pass (4 needed). Test #1 is recorded as failed, and no
+production setting changes.**
+
+**Secondary (not part of the gate, not to be used to rescue it):**
+- Full period: CRPS improves in all five categories, with t from −3.0 to
+  −6.1. Squared error improves by 0.15–4.2%, except games (+0.01%).
+- The interval *width* is fixed everywhere: mean z² goes from 0.83–0.92 to
+  0.96–1.04.
+- Where the PIT gets worse (music, books), the histogram tilts toward high
+  values. The held-out means come in above the prediction, so this is a
+  *location* bias, not a width problem. That is consistent with stronger
+  shrinkage toward a prior mean that lags rising scores (candidate #9,
+  damped-trend prior mean).
+- Any follow-up is a new test that counts against the budget: it would need
+  its own pre-registration and a holdout that does not reuse 2025–26.

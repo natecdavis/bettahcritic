@@ -147,6 +147,14 @@ First run (2026-12-15, 200 replicates, data through 2026-12-15):
   categories (−0.07% to −0.49%).
 - No setting was changed on the basis of this run.
 
+De-noised τ² (method sweep test #1, pre-registered, 2026-12-15): **failed**
+its gate, passing in 2 of 5 categories against 4 needed. It is available as
+the opt-in `adjusted_reviews` argument of `compute_shrinkage_params_ewa` and as
+`validate_settings.py --denoised-tau`, but it is not used by the pipeline. It
+fixed the interval width (mean z² ≈ 1) but worsened PIT shape in music and
+books through a location bias. Details are in
+`docs/sweeps/method_sweep_2026-12-15.md`.
+
 Settings judged with these tools are fixed in advance: see
 `docs/sweeps/method_sweep_2026-12-15.md` (false-discovery budget).
 
