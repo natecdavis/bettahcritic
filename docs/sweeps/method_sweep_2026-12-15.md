@@ -142,3 +142,53 @@ production setting changes.**
   damped-trend prior mean).
 - Any follow-up is a new test that counts against the budget: it would need
   its own pre-registration and a holdout that does not reuse 2025–26.
+
+## Pre-registration: test #2, joint crossed-effects ridge (written 2026-12-15, before any code)
+
+The owner asked for the full joint model, not the leave-self-out precursor, so
+this is the one specification tested. Two gate choices were set by the owner
+before writing this: a 1.0-point cap on score movement, and a full-period
+gate with a 2025–26 check. The reason for the second: the expected gain is about
+0.3%, while the minimum detectable effect on 2025–26 alone is about 2%.
+
+**Model.** At each quarter-end T (the same quarterly grid as today), fit on the
+reviews of items released strictly before T, each weighted
+w = exp(−ln2 · age / 500 days), where age = T − release (as today):
+
+  minimise Σ w (score − μ − q_item − b_outlet − d_critic)²
+           + λ_q Σ w_item q_item² + λ_o Σ b_outlet² + λ_c Σ d_critic²
+
+- μ = weighted mean score (unpenalised).
+- b_outlet is the outlet on *that review*, not the critic's whole-career
+  outlet. d_critic is the critic's deviation; it is absent when no critic is
+  named (games, music, unnamed reviews).
+- Penalties are fixed from existing settings, with no tuning:
+  - λ_c = 20: in weighted-count units this gives exactly today's
+    n/(n+20) critic shrinkage;
+  - λ_o = 10: today's minimum outlet weight. Large outlets are unaffected;
+    small ones are shrunk instead of being dropped;
+  - λ_q = σ²/τ² from the current walk-forward prior as of T (500-day
+    half-life). The item penalty is scaled by the item's own time weight, so
+    item shrinkage does not depend on age.
+- The model is solved by backfitting, warm-started from the previous quarter,
+  until the maximum parameter change is below 1e-4 or 300 sweeps.
+
+A review's effect is b_outlet + d_critic as of its item's release, looked up in
+the same way as the current effects in `validate_settings.py`.
+
+**Comparison.** The effects test in `validate_settings.py`: predict each review
+of an item with ≥5 reviews from the item's other reviews. Joint model vs the
+current default (500 days, shrinkage 20; outlet-only for games and music).
+
+**Gate.** A category passes if both hold:
+1. the full-period squared error is lower, with a clustered (pigeonhole
+   bootstrap) t below −3;
+2. squared error is not higher on items released 2025–26.
+
+Test #2 passes if at least 3 of 5 categories pass, **and** the mean absolute
+change in movies' bias-corrected scores (mean of score − effect, as of release,
+joint vs current) is at most 1.0 point.
+
+**Reporting.** Bonferroni p over the 10 planned comparisons (p × 10), the
+score movement per category (mean and max), and convergence. If the gate
+fails, the model is not changed and rerun.
