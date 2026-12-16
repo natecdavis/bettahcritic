@@ -208,3 +208,42 @@ reintroduces the selection bias the joint model is meant to remove. **The
 item penalty is changed to λ_q = 0 (item fixed effects); nothing else
 changes.** The change is made on synthetic evidence only, before real data
 was looked at.
+
+## Result: test #2, joint crossed-effects ridge — FAILED the gate (run 2026-12-15)
+
+`python scripts/validate_settings.py --joint-ridge --boot 200`, run once, with
+the amended specification (item fixed effects). Every quarter converged
+(median 12–60 sweeps). The movies fit takes about 5 minutes.
+
+| Category | Full-period error | t | 2025–26 error (items) | Score change, mean \|Δ\| (signed; p95; max) | Gate |
+|---|---|---|---|---|---|
+| Movies | −0.82% | −4.7 | −0.32% (980) | 3.77 (+3.77; 5.4; 8.2) | pass |
+| TV | −0.48% | −2.2 | −0.64% (449) | 0.46 (+0.35; 1.0; 3.0) | fail: t |
+| Games | −0.16% | −1.5 | −0.02% (923) | 0.32 (+0.24; 0.7; 1.2) | fail: t |
+| Music | −0.21% | −2.1 | −0.03% (883) | 0.96 (−0.94; 2.0; 3.5) | fail: t |
+| Books | −0.57% | −3.3 | −0.49% (1,234) | 0.29 (+0.19; 0.8; 4.3) | pass |
+
+**Verdict: 2 of 5 categories pass (3 needed), and the movie score change is
+3.77 points against a cap of 1.0. Test #2 is recorded as failed, and no
+production setting changes.**
+
+**Secondary (not part of the gate, not to be used to rescue it):**
+- The point estimate improves in every category, both in the full period and
+  in 2025–26. For movies, the joint model beats every grid setting (the best
+  grid setting gains only −0.12%). The gates that failed were power gates
+  (t), not error getting worse.
+- The movie score change is almost all a uniform level shift (signed +3.77 ≈
+  mean absolute 3.77). Current effects are measured against Metacritic's
+  weighted metascore; joint effects are measured against the fitted item
+  level, so every adjusted movie score would rise by about 4 points. That
+  changes the displayed scores and colour bands, though it barely reorders
+  rankings. It counts against the cap as written.
+
+## Budget status
+
+Both planned tests are used up and both failed their gates. Any further test
+(a damped-trend prior mean, the joint model with level re-centring, a
+games/music half-life of 250) is outside this sweep's budget. It would need a
+new pre-registration that names this sweep's 2 failures in its multiplicity
+count, and a holdout that does not reuse 2025–26. The best holdout is data
+arriving after 2026-12-15.

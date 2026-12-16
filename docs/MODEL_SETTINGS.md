@@ -155,6 +155,13 @@ fixed the interval width (mean z² ≈ 1) but worsened PIT shape in music and
 books through a location bias. Details are in
 `docs/sweeps/method_sweep_2026-12-15.md`.
 
+Joint crossed-effects ridge (method sweep test #2, pre-registered, 2026-12-15;
+`scripts/joint_effects.py`, `validate_settings.py --joint-ridge`): **failed**
+its gate. It passed in 2 of 5 categories against 3 needed, and the movie score
+change was 3.8 points against a cap of 1.0, almost all a uniform upward shift.
+Error was lower in every category (movies −0.82%, t −4.7), but not
+significantly so in TV, games or music. It is not used by the pipeline.
+
 Settings judged with these tools are fixed in advance: see
 `docs/sweeps/method_sweep_2026-12-15.md` (false-discovery budget).
 

@@ -73,6 +73,7 @@ from scipy.stats import norm
 from compute_hierarchical_effects import compute_critic_effects_hierarchical, compute_outlet_effects
 from metacritic_adjusted_scores_v2 import compute_shrinkage_params_ewa
 from pipeline_io import load_items_and_reviews
+from joint_effects import fit_joint_effects, joint_review_effects
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'categories.json')
 
@@ -93,6 +94,9 @@ MDE_Z = 2.8              # 1.96 + 0.84: 80% power at a two-sided 5% test
 DENOISED = f'denoised hl={DEFAULT_PRIOR:g}'   # --denoised-tau variant (method sweep #1)
 GATE_FROM_YEAR = 2025    # pre-registered gate: items released 2025-2026 only
 PLANNED_COMPARISONS = 10  # method sweep budget: 2 tests x 5 categories (Bonferroni)
+JOINT = 'joint ridge'    # --joint-ridge variant (method sweep #2)
+JOINT_T_MAX = -3.0       # pre-registered: clustered t below -3 on the full period
+MOVEMENT_CAP = 1.0       # pre-registered (owner): mean |change| of movie scores, points
 
 
 def quiet(fn, *a, **kw):
@@ -192,7 +196,7 @@ def walk_forward_selection(err: pd.DataFrame, years: pd.Series, default) -> dict
     }
 
 
-def effects_test(items, reviews, n_boot, rng):
+def effects_test(items, reviews, n_boot, rng, joint_ridge=False):
     rel = items.set_index('movie_slug')['release']
     n = reviews.groupby('movie_slug').size()
     rv = reviews[reviews['movie_slug'].isin(n[n >= MIN_REVIEWS].index)].copy()
@@ -204,10 +208,16 @@ def effects_test(items, reviews, n_boot, rng):
     for h in EFFECT_HALFLIVES:
         oe = quiet(compute_outlet_effects, reviews, items, h)
         ce = quiet(compute_critic_effects_hierarchical, reviews, items, oe, h, DEFAULT_EFFECTS[1])
+        if h == DEFAULT_EFFECTS[0]:
+            default_oe, default_ce = oe, ce
         look = asof_lookup(rv, ce, oe)
         for s in shrinks:
             cols[(h, s)] = loo_errors(rv, review_effects(look, s))
         print(f"    effect half-life {h}: done")
+    if joint_ridge:
+        joint_oe, joint_ce, joint_info = fit_joint_effects(reviews, rel)
+        cols[JOINT] = loo_errors(rv, joint_review_effects(rv, joint_oe, joint_ce))
+        print(f"    joint ridge: done {joint_info}")
     err = pd.DataFrame(cols)
     err.columns = [c if isinstance(c, str) else f'hl={c[0]:g} n={c[1]:g}' for c in err.columns]
     # One unit per item (mean over its reviews), so heavily reviewed items don't dominate
@@ -219,7 +229,38 @@ def effects_test(items, reviews, n_boot, rng):
     outlet_code = pd.factorize(rv['outlet'].fillna(''))[0]
     replicates = review_level_replicates(err.to_numpy(dtype=float), item_code, outlet_code,
                                          years.to_numpy(), n_boot, rng)
-    return summarize(item_err, years, default, replicates)
+    result = summarize(item_err, years, default, replicates)
+    if joint_ridge:
+        # Score movement over every item with reviews: adjusted mean = mean(score - effect),
+        # so the change is the item's mean of (current effect - joint effect)
+        allrv = reviews[['movie_slug', 'critic_slug', 'outlet']].copy()
+        allrv['_d'] = allrv['movie_slug'].map(rel)
+        allrv = allrv.dropna(subset=['_d'])
+        cur = review_effects(asof_lookup(allrv, default_ce, default_oe),
+                             DEFAULT_EFFECTS[1] if has_critics else float('inf'))
+        new = joint_review_effects(allrv, joint_oe, joint_ce)
+        move = pd.Series(cur - new).groupby(allrv['movie_slug'].to_numpy()).mean()
+        late = years.to_numpy() >= GATE_FROM_YEAR
+        mse_late = item_err.loc[late, [JOINT, default]].mean()
+        t = result['vs_default_t'][JOINT]
+        crit = {'full_period_t_below_-3': bool(t < JOINT_T_MAX),
+                f'not_worse_{GATE_FROM_YEAR}+': bool(mse_late[JOINT] <= mse_late[default])}
+        result['joint_ridge_test'] = {
+            'fit': joint_info,
+            'full_vs_current_pct': result['vs_default_pct'][JOINT],
+            'full_vs_current_pct_se': result['vs_default_pct_se'][JOINT],
+            'full_t': t,
+            'p_bonferroni': round(min(1.0, result['vs_default_p'][JOINT] * PLANNED_COMPARISONS), 4),
+            f'{GATE_FROM_YEAR}+_n_items': int(late.sum()),
+            f'{GATE_FROM_YEAR}+_vs_current_pct': round(float(100 * (mse_late[JOINT] / mse_late[default] - 1)), 3),
+            'score_change_mean_abs': round(float(move.abs().mean()), 3),
+            'score_change_mean_signed': round(float(move.mean()), 3),
+            'score_change_max_abs': round(float(move.abs().max()), 2),
+            'score_change_p95_abs': round(float(move.abs().quantile(0.95)), 2),
+            'criteria': crit,
+            'passes': all(crit.values()),
+        }
+    return result
 
 
 def prior_test(items, reviews, cfg, n_boot, rng, denoised_tau=False):
@@ -546,6 +587,8 @@ def main():
     p.add_argument('--out', default=None, help='JSON output path (default: print only)')
     p.add_argument('--boot', type=int, default=N_BOOT, help='bootstrap replicates (default %(default)s)')
     p.add_argument('--seed', type=int, default=1, help='bootstrap seed')
+    p.add_argument('--joint-ridge', action='store_true',
+                   help='also run the pre-registered joint crossed-effects ridge test (method sweep #2)')
     p.add_argument('--denoised-tau', action='store_true',
                    help='also run the pre-registered de-noised tau^2 test (method sweep #1)')
     args = p.parse_args()
@@ -557,7 +600,7 @@ def main():
         cfg = config[cat]
         print(f"\n=== {cat}")
         items, reviews = load(cfg)
-        res = {'effects': effects_test(items, reviews, args.boot, rng),
+        res = {'effects': effects_test(items, reviews, args.boot, rng, args.joint_ridge),
                'prior': prior_test(items, reviews, cfg, args.boot, rng, args.denoised_tau)}
         for name, r in res.items():
             w = r['walk_forward_selection']
@@ -574,6 +617,13 @@ def main():
                 print(f"    calibration of default: mean z^2 {c['mean_z2']:.2f} (1 = calibrated), "
                       f"coverage 50/80/90% = {c['coverage_50']:.2f}/{c['coverage_80']:.2f}/{c['coverage_90']:.2f}, "
                       f"PIT {c['pit_hist']}")
+        if 'joint_ridge_test' in res['effects']:
+            g = res['effects']['joint_ridge_test']
+            print(f"    joint ridge: full {g['full_vs_current_pct']:+.3f}% (se {g['full_vs_current_pct_se']:.3f}, "
+                  f"t {g['full_t']}), {GATE_FROM_YEAR}+ {g[f'{GATE_FROM_YEAR}+_vs_current_pct']:+.3f}% "
+                  f"({g[f'{GATE_FROM_YEAR}+_n_items']} items); score change mean |{g['score_change_mean_abs']}| "
+                  f"(signed {g['score_change_mean_signed']}, p95 {g['score_change_p95_abs']}, max {g['score_change_max_abs']}): "
+                  f"{'PASS' if g['passes'] else 'fail'} {g['criteria']}")
         if 'denoised_tau_test' in res['prior']:
             for period, g in res['prior']['denoised_tau_test'].items():
                 if 'passes' not in g:
@@ -583,6 +633,15 @@ def main():
                       f"{g[DENOISED]['pit_l1']:.3f}, MSE {g['mse_vs_current_pct']:+.3f}%: "
                       f"{'PASS' if g['passes'] else 'fail'} {g['criteria']}")
         out[cat] = res
+    if args.joint_ridge:
+        gates = {c: r['effects']['joint_ridge_test'] for c, r in out.items()}
+        n_pass = sum(g['passes'] for g in gates.values())
+        mv = gates['movies']['score_change_mean_abs'] if 'movies' in gates else None
+        ok = n_pass >= 3 and mv is not None and mv <= MOVEMENT_CAP
+        out['_joint_ridge_verdict'] = {'categories_passing': n_pass, 'of': len(gates), 'needed': 3,
+                                       'movies_score_change_mean_abs': mv, 'cap': MOVEMENT_CAP, 'passes': ok}
+        print(f"\nJoint ridge gate: {n_pass} of {len(gates)} categories pass (needed 3); movies mean "
+              f"|score change| {mv} (cap {MOVEMENT_CAP}): {'PASS' if ok else 'FAIL'}")
     if args.denoised_tau:
         gates = {c: r['prior']['denoised_tau_test'] for c, r in out.items()}
         key = f'gate ({GATE_FROM_YEAR}+)'
