@@ -1,7 +1,7 @@
 {
   "category": "books",
-  "updated": "2026-12-21T07:14:42.784351",
-  "total_items": 17465,
+  "updated": "2026-12-22T07:15:12.817842",
+  "total_items": 17468,
   "genres": [
     "Art",
     "Biography",
@@ -56,8 +56,8 @@
       "Pan": 43
     },
     "grade_scores_note": "each is the average rating, on a 0-100 scale, that outlets publishing their own star, letter or 10-point grades (Entertainment Weekly, PopMatters, The Complete Review, The Arts Desk, The Independent, The A.V. Club) gave reviews Book Marks graded that way, weighting each outlet equally; 743 reviews, of which only 18 Pans",
-    "share_reviews_named_critic": 0.7758045977011494,
-    "hierarchical_variance_explained": 0.03339931054758205,
+    "share_reviews_named_critic": 0.775789318140772,
+    "hierarchical_variance_explained": 0.03922493154875906,
     "diagnostics": {
       "category": "books",
       "generated": "2026-11-30T21:01:57",
