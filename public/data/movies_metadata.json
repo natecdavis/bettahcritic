@@ -1,7 +1,7 @@
 {
   "category": "movies",
-  "updated": "2026-12-22T07:07:26.394982",
-  "total_items": 21649,
+  "updated": "2026-12-23T07:07:05.891943",
+  "total_items": 21650,
   "genres": [
     "Action",
     "Adventure",
@@ -32,8 +32,8 @@
     "label": "Movies",
     "coverage_prior": false,
     "excluded_release_types": [],
-    "share_reviews_named_critic": 0.8703757492540466,
-    "hierarchical_variance_explained": 0.066604378182335,
+    "share_reviews_named_critic": 0.8703765314744403,
+    "hierarchical_variance_explained": 0.07412671489924383,
     "diagnostics": {
       "category": "movies",
       "generated": "2026-11-30T21:00:53",
