@@ -114,3 +114,23 @@ test will probably fail.
 Noise here means distance from other reviewers. An outlet can be distinctive
 and right, and this method would still give it less weight. A pass would show
 better prediction of what other reviewers say, not better taste.
+
+## Amendment 1 (2026-12-23, before any real-data run)
+
+The test code now exists: `scripts/outlet_noise_weighting.py`, checked on
+made-up scores by `scripts/check_outlet_noise_weighting.py` (8 of 8 checks
+pass). Writing it raised two details the plan left open. Both are settled here
+without any real-data result; the method and the gate thresholds are unchanged.
+
+1. If movies has fewer than 300 holdout items, the test is inconclusive, even
+   with four other categories, because criterion 4 cannot be checked.
+2. The bootstrap restarts from seed 1 in each category, so a category's
+   standard error does not depend on the order categories are run in.
+
+The code refuses to run before 2029-01-31, and stops if the book grade scores
+or music release exclusions differ from those in use on 2026-12-23. It reuses
+functions from `validate_settings.py` and `compute_hierarchical_effects.py`:
+rerun the checks before the real run, and after any change to those files.
+
+Expected movie score movement, simulated with made-up scores and real outlet
+noise levels, is about 0.67 points, against the 1.0 cap in criterion 4.
