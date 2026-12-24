@@ -247,3 +247,7 @@ games/music half-life of 250) is outside this sweep's budget. It would need a
 new pre-registration that names this sweep's 2 failures in its multiplicity
 count, and a holdout that does not reuse 2025–26. The best holdout is data
 arriving after 2026-12-15.
+
+**Later test (2026-12-23):** outlet noise weighting is pre-registered in
+`outlet_noise_weighting_prereg.md`, on items released from 2026-12-24, to be
+run once on or after 2029-01-31.
