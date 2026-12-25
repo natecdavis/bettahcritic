@@ -99,7 +99,7 @@ const CONFIG = {
   },
   books: {
     noun: 'books', column: 'Book', audience: 'Readers',
-    script: 'python scripts/fetch_hardcover_ratings.py && python scripts/blend_books.py',
+    script: 'python scripts/fetch_hardcover_ratings.py && python scripts/fetch_amazon_books.py && python scripts/blend_books.py',
     siteBase: 'https://bookmarks.reviews',
     facet: { field: 'form', label: 'Form', all: 'All Forms', multiple: true },
     bands: [74.5, 57.5],
@@ -107,20 +107,29 @@ const CONFIG = {
     criticRankNote: 'Rank by critic score alone, among the books in this list',
     itemUrl: m => m.url,
     columns: [{
-      field: 'reader_rating', label: 'Readers', title: 'Hardcover reader rating out of 5',
-      cellTitle: m => `${m.reader_ratings.toLocaleString()} ratings`,
-      cell: m => externalLink(`https://hardcover.app/books/${m.hc_slug}`, m.reader_rating.toFixed(1)),
+      field: 'hardcover_rating', label: 'Hardcover', title: 'Hardcover reader rating out of 5',
+      cellTitle: m => (m.hardcover_rating == null ? undefined : `${m.hardcover_ratings.toLocaleString()} ratings`),
+      cell: m => (m.hardcover_rating == null ? '—' : externalLink(`https://hardcover.app/books/${m.hc_slug}`, m.hardcover_rating.toFixed(1))),
+    }, {
+      field: 'amazon_rating', label: 'Amazon', title: 'Amazon customer rating out of 5, as of September 2023',
+      cellTitle: m => (m.amazon_rating == null ? undefined : `${m.amazon_ratings.toLocaleString()} ratings`),
+      cell: m => (m.amazon_rating == null ? '—' : externalLink(`https://www.amazon.com/dp/${m.asin}`, m.amazon_rating.toFixed(1))),
     }],
     notes: data => [
-      <>Half the score is this site’s adjusted critic score. The other half is the average reader rating on{' '}
-        {externalLink('https://hardcover.app/', 'Hardcover')}, rescaled to the same average and spread as the critic scores.
-        Books need {data.min_ratings} Hardcover ratings, and averages based on few ratings are pulled toward the middle.</>,
-      <>Readers and critics agree much less about books than about movies or TV, so this list differs a lot from the critics’.
-        Gap compares percentiles: “Readers +20” means the book sits 20 percentiles higher with readers than with critics.</>,
+      <>Half the score is this site’s adjusted critic score. The other half is readers: Hardcover and Amazon ratings, counted
+        equally and rescaled to the same average and spread as the critic scores.</>,
+      <>Books need {data.hardcover_min} Hardcover ratings or {data.amazon_min} Amazon ratings, and scores with few ratings count
+        for less. A missing score is filled with a best guess from the critic score and the other source. Amazon ratings stop
+        in September 2023, so newer books rely on Hardcover.</>,
+      <>Hardcover and Amazon readers mostly agree with each other, but much less with critics, so this list differs a lot from
+        the critics’. Gap compares percentiles: “Readers +20” means the book sits 20 percentiles higher with readers than with
+        critics.</>,
       <>Readers rate nonfiction higher than fiction, so each book’s rating is compared with others of its kind.</>,
       <>Later books in a series may rank too high: readers who didn’t like the earlier ones have usually stopped.</>,
-      <>Private to this computer. Reader ratings from Hardcover, {new Date(data.hardcover_downloaded).toLocaleDateString()}.
-        Not affiliated with or endorsed by Hardcover or Book Marks.</>,
+      <>Private to this computer. Ratings from {externalLink('https://hardcover.app/', 'Hardcover')},{' '}
+        {new Date(data.hardcover_downloaded).toLocaleDateString()}, and the{' '}
+        {externalLink('https://amazon-reviews-2023.github.io/', 'Amazon Reviews 2023')} dataset. Not affiliated with or
+        endorsed by Hardcover, Amazon or Book Marks.</>,
     ],
   },
   games: {
