@@ -44,7 +44,7 @@ const CONFIG = {
   },
   games: {
     noun: 'games', column: 'Game', audience: 'Players',
-    script: 'python scripts/fetch_steam_reviews.py && python scripts/blend_games.py',
+    script: 'python scripts/fetch_steam_reviews.py && python scripts/fetch_rawg_ratings.py && python scripts/blend_games.py',
     platforms: true,
     bands: [74.5, 49.5],
     criticRankNote: 'Rank by critic score alone, among the games in this list',
@@ -57,18 +57,24 @@ const CONFIG = {
       field: 'steam_pct', label: 'Steam', title: 'Share of Steam reviews that are positive',
       cellTitle: m => (m.steam_pct == null ? undefined : `${m.steam_reviews.toLocaleString()} reviews`),
       cell: m => (m.steam_pct == null ? '—' : externalLink(`https://store.steampowered.com/app/${m.steam_id}/`, `${m.steam_pct}%`)),
+    }, {
+      field: 'rawg_rating', label: 'RAWG', title: 'RAWG user rating out of 5, all platforms',
+      cellTitle: m => (m.rawg_rating == null ? undefined : `${m.rawg_ratings.toLocaleString()} ratings`),
+      cell: m => (m.rawg_rating == null ? '—' : externalLink(`https://rawg.io/games/${m.rawg_slug}`, m.rawg_rating.toFixed(1))),
     }],
     notes: data => [
-      <>Half the score is this site’s adjusted critic score. The other half is players: Metacritic’s user score and
-        Steam’s share of positive reviews, counted equally and rescaled to the same average and spread as the critic scores.</>,
-      <>Many games have only one of the two, often because they aren’t on Steam. The missing one is filled with a best guess from
-        the critic score and the other source. Steam isn’t used for console games from before 2008, because its page is
-        usually a later version, or for games with under 50 Steam reviews.</>,
+      <>Half the score is this site’s adjusted critic score. The other half is players: Metacritic’s user score, Steam’s
+        share of positive reviews and RAWG’s user rating, counted equally and rescaled to the same average and spread as
+        the critic scores. RAWG counts for less when a game has few ratings there.</>,
+      <>Many games are missing one or two of the three. A missing one is filled with a best guess from the critic score and
+        the others. Steam isn’t used for console games from before 2008, because its page is usually a later version, or for
+        games with under 50 Steam reviews. RAWG needs at least 5 ratings.</>,
       <>Users marked * are far from what critics’ scores predict, often because of a protest campaign, so they count as less
         extreme. Steam leaves out the review bombs it has flagged.</>,
       <>Gap compares percentiles: “Players +20” means the game sits 20 percentiles higher with players than with critics.</>,
-      <>Private to this computer. Steam totals from {new Date(data.steam_downloaded).toLocaleDateString()}. Not affiliated
-        with or endorsed by Valve or Metacritic.</>,
+      <>Private to this computer. Steam totals from {new Date(data.steam_downloaded).toLocaleDateString()}; user ratings
+        from {externalLink('https://rawg.io/', 'RAWG')}, {new Date(data.rawg_downloaded).toLocaleDateString()}. Not
+        affiliated with or endorsed by Valve, RAWG or Metacritic.</>,
     ],
   },
 };
