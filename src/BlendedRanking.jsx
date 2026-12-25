@@ -97,10 +97,36 @@ const CONFIG = {
         Year or Metacritic.</>,
     ],
   },
+  books: {
+    noun: 'books', column: 'Book', audience: 'Readers',
+    script: 'python scripts/fetch_hardcover_ratings.py && python scripts/blend_books.py',
+    siteBase: 'https://bookmarks.reviews',
+    facet: { field: 'form', label: 'Form', all: 'All Forms', multiple: true },
+    bands: [74.5, 57.5],
+    searchLabel: 'Search books or authors...',
+    criticRankNote: 'Rank by critic score alone, among the books in this list',
+    itemUrl: m => m.url,
+    columns: [{
+      field: 'reader_rating', label: 'Readers', title: 'Hardcover reader rating out of 5',
+      cellTitle: m => `${m.reader_ratings.toLocaleString()} ratings`,
+      cell: m => externalLink(`https://hardcover.app/books/${m.hc_slug}`, m.reader_rating.toFixed(1)),
+    }],
+    notes: data => [
+      <>Half the score is this site’s adjusted critic score. The other half is the average reader rating on{' '}
+        {externalLink('https://hardcover.app/', 'Hardcover')}, rescaled to the same average and spread as the critic scores.
+        Books need {data.min_ratings} Hardcover ratings, and averages based on few ratings are pulled toward the middle.</>,
+      <>Readers and critics agree much less about books than about movies or TV, so this list differs a lot from the critics’.
+        Gap compares percentiles: “Readers +20” means the book sits 20 percentiles higher with readers than with critics.</>,
+      <>Readers rate nonfiction higher than fiction, so each book’s rating is compared with others of its kind.</>,
+      <>Later books in a series may rank too high: readers who didn’t like the earlier ones have usually stopped.</>,
+      <>Private to this computer. Reader ratings from Hardcover, {new Date(data.hardcover_downloaded).toLocaleDateString()}.
+        Not affiliated with or endorsed by Hardcover or Book Marks.</>,
+    ],
+  },
   games: {
     noun: 'games', column: 'Game', audience: 'Players',
     script: 'python scripts/fetch_steam_reviews.py && python scripts/fetch_rawg_ratings.py && python scripts/blend_games.py',
-    platforms: true,
+    facet: { field: 'subtitle', label: 'Platform', all: 'All Platforms' },
     bands: [74.5, 49.5],
     criticRankNote: 'Rank by critic score alone, among the games in this list',
     itemUrl: m => m.url,
@@ -134,6 +160,12 @@ const CONFIG = {
   },
 };
 
+const facetValues = (m, { facet }) => {
+  const value = m[facet.field];
+  if (!value) return [];
+  return facet.multiple ? value.split(', ') : [value];
+};
+
 const scoreColor = (s, [green, yellow]) => (s >= green ? 'bg-green-600' : s >= yellow ? 'bg-yellow-500' : 'bg-red-600');
 const input = 'border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
@@ -162,10 +194,10 @@ export default function BlendedRanking({ category }) {
     ...m, blended_score: m.plain_score, gap: m.plain_gap, blended_rank: m.plain_rank,
   }))), [data, popAdjust]);
   const genres = useMemo(() => [...new Set(items.map(m => m.genre))].sort(), [data]);
-  // Most common platforms first
+  // Platform or form filter, most common first; a book can have several forms
   const platforms = useMemo(() => {
     const n = {};
-    if (cfg.platforms) items.forEach(m => { if (m.subtitle) n[m.subtitle] = (n[m.subtitle] || 0) + 1; });
+    if (cfg.facet) items.forEach(m => facetValues(m, cfg).forEach(v => { n[v] = (n[v] || 0) + 1; }));
     return Object.keys(n).sort((a, b) => n[b] - n[a]);
   }, [data]);
 
@@ -176,7 +208,7 @@ export default function BlendedRanking({ category }) {
       && (genre === 'all' || m.genre === genre)
       && (!years.min || m.year >= +years.min)
       && (!years.max || m.year <= +years.max)
-      && (platform === 'all' || m.subtitle === platform)
+      && (platform === 'all' || facetValues(m, cfg).includes(platform))
       && (!cfg.votes || m.imdb_votes >= minVotes));
     const dir = sort.desc ? -1 : 1;
     // Equal rounded scores keep their exact blended order
@@ -229,9 +261,9 @@ export default function BlendedRanking({ category }) {
             {VOTE_FLOORS.map(v => <option key={v} value={v}>{v.toLocaleString()}+ IMDb votes</option>)}
           </select>
         )}
-        {cfg.platforms && (
-          <select value={platform} onChange={e => setPlatform(e.target.value)} aria-label="Platform" className={input}>
-            <option value="all">All Platforms</option>
+        {cfg.facet && (
+          <select value={platform} onChange={e => setPlatform(e.target.value)} aria-label={cfg.facet.label} className={input}>
+            <option value="all">{cfg.facet.all}</option>
             {platforms.map(p => <option key={p} value={p}>{p}</option>)}
           </select>
         )}
@@ -268,7 +300,7 @@ export default function BlendedRanking({ category }) {
               <tr key={m.slug} className="hover:bg-gray-50 border-b border-gray-100 text-center text-gray-600">
                 <td className="py-3 px-3 text-gray-500 font-medium">{start + i + 1}</td>
                 <td className="py-3 px-3 text-left">
-                  <a href={`https://www.metacritic.com${cfg.itemUrl(m)}`} target="_blank" rel="noopener noreferrer"
+                  <a href={`${cfg.siteBase || 'https://www.metacritic.com'}${cfg.itemUrl(m)}`} target="_blank" rel="noopener noreferrer"
                     className="font-medium text-gray-900 hover:text-blue-700 hover:underline">{m.title}</a>
                   <div className="text-sm text-gray-500">{[m.subtitle, m.year, m.genre].filter(Boolean).join(' · ')}</div>
                 </td>
