@@ -66,6 +66,37 @@ const CONFIG = {
         Information courtesy of IMDb (https://www.imdb.com). Used with permission.</>,
     ],
   },
+  music: {
+    noun: 'albums', column: 'Album', audience: 'Listeners', script: 'python scripts/blend_music.py',
+    bands: [60.5, 39.5],
+    searchLabel: 'Search albums or artists...',
+    banner: data => `Covers albums through ${data.covers_through} only. Newer albums have no listener scores yet, so they aren’t ranked here.`,
+    criticRankNote: 'Rank by critic score alone, among the albums in this list',
+    itemUrl: m => m.url,
+    columns: [{
+      field: 'aoty_score', label: 'AOTY', title: 'Album of the Year user score out of 100',
+      cellTitle: m => (m.aoty_score == null ? undefined : `${m.aoty_ratings.toLocaleString()} ratings`),
+      cell: m => m.aoty_score ?? '—',
+    }, {
+      field: 'user_score', label: 'Users', title: 'Metacritic user score out of 10. * = limited for being far from what critics predict',
+      cellTitle: m => (m.user_score == null ? undefined : `${m.user_ratings.toLocaleString()} ratings${m.user_limited
+        ? `; counted as less extreme: far ${m.user_limited > 0 ? 'below' : 'above'} what critics’ scores predict` : ''}`),
+      cell: m => (m.user_score == null ? '—' : `${m.user_score.toFixed(1)}${m.user_limited ? '*' : ''}`),
+    }],
+    notes: data => [
+      <>Half the score is this site’s adjusted critic score. The other half is listeners: Album of the Year and Metacritic
+        user scores, counted equally and rescaled to the same average and spread as the critic scores.</>,
+      <>Scores with few ratings count for less. The rest of their share, or a missing score, is filled with a best guess
+        from the critic score and the other audience. Albums need at least 5 Album of the Year ratings or 15 Metacritic
+        user ratings.</>,
+      <>Users marked * are far from what critics’ scores predict, sometimes because of a fan campaign, so they count as less
+        extreme.</>,
+      <>Gap compares percentiles: “Listeners +20” means the album sits 20 percentiles higher with listeners than with critics.</>,
+      <>Private to this computer. Listener scores are a snapshot from {externalLink('https://www.kaggle.com/datasets/kauvinlucas/30000-albums-aggregated-review-ratings', 'a Kaggle dataset')}{' '}
+        covering albums through {data.covers_through}; they don’t update. Not affiliated with or endorsed by Album of the
+        Year or Metacritic.</>,
+    ],
+  },
   games: {
     noun: 'games', column: 'Game', audience: 'Players',
     script: 'python scripts/fetch_steam_reviews.py && python scripts/fetch_rawg_ratings.py && python scripts/blend_games.py',
@@ -141,7 +172,7 @@ export default function BlendedRanking({ category }) {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = items.filter(m =>
-      (!q || m.title.toLowerCase().includes(q))
+      (!q || m.title.toLowerCase().includes(q) || (cfg.searchLabel && m.subtitle?.toLowerCase().includes(q)))
       && (genre === 'all' || m.genre === genre)
       && (!years.min || m.year >= +years.min)
       && (!years.max || m.year <= +years.max)
@@ -180,10 +211,13 @@ export default function BlendedRanking({ category }) {
 
   return (
     <>
+      {cfg.banner && (
+        <p className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 text-sm text-amber-900">{cfg.banner(data)}</p>
+      )}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6 flex flex-wrap gap-3 items-center">
         <div className="relative flex-grow max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-          <input type="text" placeholder={`Search ${cfg.noun}...`} value={query}
+          <input type="text" placeholder={cfg.searchLabel || `Search ${cfg.noun}...`} value={query}
             onChange={e => setQuery(e.target.value)} className={`${input} w-full !pl-10`} />
         </div>
         <select value={genre} onChange={e => setGenre(e.target.value)} aria-label="Genre" className={input}>
