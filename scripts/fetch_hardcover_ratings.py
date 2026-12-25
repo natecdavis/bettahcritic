@@ -7,7 +7,8 @@ Needs HARDCOVER_API_KEY in .env (free: hardcover.app account settings > Hardcove
 API; read access to book data is enough). Looks books up by ISBN, then by exact
 title and author, in about 200 of the 5,000 requests a day the free plan allows.
 Hardcover allows using its average ratings with credit to Hardcover.
-Writes data/blended/hardcover/ratings.csv (gitignored).
+Writes data/blended/hardcover/ratings.csv (gitignored), unless far fewer books
+come back than last time. scripts/refresh_hardcover.sh runs this monthly.
 """
 
 import os
@@ -23,6 +24,7 @@ OUT = os.path.join(ROOT, 'data', 'blended', 'hardcover')
 URL = 'https://api.hardcover.app/v1/graphql'
 BATCH = 100
 PAUSE = 1.1  # the plan allows 60 requests a minute
+KEEP_SHARE = 0.9  # a bigger drop in well-rated books than this means a bad download
 BOOK = 'id slug title release_year rating ratings_count users_count ratings_distribution'
 BY_ISBN = 'query($v:[String!]){editions(where:{isbn_13:{_in:$v}},limit:1000){isbn_13 book{%s}}}' % BOOK
 BY_TITLE = ('query($v:[String!]){books(where:{title:{_in:$v},ratings_count:{_gt:0}},order_by:{ratings_count:desc},limit:1000)'
@@ -85,7 +87,13 @@ def main():
              'hc_year': b['release_year'], 'rating': b['rating'], 'ratings_count': b['ratings_count'] or 0,
              'users_count': b['users_count'], 'distribution': b['ratings_distribution']} for slug, (b, how) in found.items()]
     df = pd.DataFrame(rows)
-    df.to_csv(os.path.join(OUT, 'ratings.csv'), index=False)
+    path = os.path.join(OUT, 'ratings.csv')
+    if os.path.exists(path):
+        before, now = ((x.ratings_count >= 10).sum() for x in (pd.read_csv(path), df))
+        if now < KEEP_SHARE * before:
+            raise SystemExit(f'Only {now:,} books with 10+ ratings, down from {before:,}; kept the previous file')
+    df.to_csv(path + '.part', index=False)
+    os.replace(path + '.part', path)
     print(f'{len(df):,} of {len(items):,} books found ({(df.how == "title").sum():,} by title); '
           + ', '.join(f'{(df.ratings_count >= n).sum():,} with {n}+ ratings' for n in (1, 5, 10, 20, 50)))
 
