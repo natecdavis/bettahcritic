@@ -50,3 +50,7 @@ data/*/metacritic_data/
 data/*/hierarchical_effects/
 data/*/adjusted_scores/
 logs/
+
+# Blended critic/IMDb ranking: IMDb data is licensed for personal use only,
+# so it must never be committed or deployed
+data/blended/

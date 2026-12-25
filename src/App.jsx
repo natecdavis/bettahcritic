@@ -1,8 +1,12 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import {
   Search, TrendingUp, TrendingDown, Calendar, Film, Tv, Gamepad2, Music, BookOpen, Tag,
   ChevronDown, ChevronUp, Star, BarChart3, ChevronLeft, ChevronRight, Loader, ExternalLink,
 } from 'lucide-react';
+
+// Critic + IMDb ranking, local dev server only: IMDb's terms don't allow
+// publishing it. Production builds drop the import entirely.
+const BlendedMovies = import.meta.env.DEV ? lazy(() => import('./BlendedMovies.jsx')) : null;
 
 // Per-category presentation. `recentDays` is how far back the "recent" tab
 // looks; `forwardDays` admits items reviewed ahead of release.
@@ -436,11 +440,15 @@ export default function App() {
 
   const showsMode = category === 'tv' && activeTab === 'shows';
   const { shows, showsLoading, showsError } = useShowData(showsMode);
+  const blendedMode = BlendedMovies && category === 'movies' && activeTab === 'blended';
   const noun = showsMode ? 'shows' : cfg.noun;
 
   // Keep the category in the URL so links can point at a section
   useEffect(() => {
-    const onHash = () => setCategory(categoryFromHash());
+    const onHash = () => {
+      setCategory(categoryFromHash());
+      setActiveTab(t => (t === 'blended' ? 'all' : t));
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -449,7 +457,7 @@ export default function App() {
     if (key === category) return;
     window.location.hash = key === 'movies' ? '' : key;
     setCategory(key);
-    if (activeTab === 'shows') setActiveTab('all');
+    if (activeTab === 'shows' || activeTab === 'blended') setActiveTab('all');
     setSelectedGenre('all');
     setSelectedForm('all');
     setSearchQuery('');
@@ -590,10 +598,23 @@ export default function App() {
                 {cfg.showsTab}
               </button>
             )}
+            {BlendedMovies && category === 'movies' && (
+              <button
+                onClick={() => setActiveTab('blended')}
+                className={`px-4 py-2 rounded-lg font-medium text-sm ${blendedMode ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'}`}
+              >
+                Critics + Audiences
+              </button>
+            )}
           </div>
         </div>
       </header>
 
+      {blendedMode ? (
+        <main className="max-w-5xl mx-auto px-4 py-6">
+          <Suspense fallback={null}><BlendedMovies /></Suspense>
+        </main>
+      ) : (
       <main className="max-w-5xl mx-auto px-4 py-6">
         {(error || (showsMode && showsError)) && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 text-red-700">
@@ -759,6 +780,7 @@ export default function App() {
 
         <Methodology category={category} metadata={metadata} />
       </main>
+      )}
 
       <footer className="bg-white border-t border-gray-200 mt-12">
         <div className="max-w-5xl mx-auto px-4 py-6 text-center text-sm text-gray-500">
