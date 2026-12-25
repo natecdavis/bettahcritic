@@ -14,6 +14,12 @@ const externalLink = (href, text) => (
   <a href={href} target="_blank" rel="noopener noreferrer" className="hover:text-blue-700 hover:underline">{text}</a>
 );
 
+const imdbColumn = {
+  field: 'imdb_rating', label: 'IMDb', title: 'IMDb user rating out of 10',
+  cellTitle: (m, popAdjust) => `${m.imdb_votes.toLocaleString()} votes${popAdjust ? `; counted as ${m.imdb_adjusted.toFixed(1)}` : ''}`,
+  cell: m => externalLink(`https://www.imdb.com/title/${m.imdb_id}/`, m.imdb_rating.toFixed(1)),
+};
+
 const CONFIG = {
   movies: {
     noun: 'movies', column: 'Movie', audience: 'Audiences', script: 'python scripts/blend_imdb.py',
@@ -21,11 +27,7 @@ const CONFIG = {
     bands: [60.5, 39.5], // same cutoffs as SCORE_BANDS in App.jsx
     criticRankNote: 'Rank by critic score alone, among movies with 1,000+ IMDb votes',
     itemUrl: m => `/movie/${m.slug}/`,
-    columns: [{
-      field: 'imdb_rating', label: 'IMDb', title: 'IMDb user rating out of 10',
-      cellTitle: (m, popAdjust) => `${m.imdb_votes.toLocaleString()} votes${popAdjust ? `; counted as ${m.imdb_adjusted.toFixed(1)}` : ''}`,
-      cell: m => externalLink(`https://www.imdb.com/title/${m.imdb_id}/`, m.imdb_rating.toFixed(1)),
-    }],
+    columns: [imdbColumn],
     notes: data => [
       <>Half the score is this site’s adjusted critic score. The other half is the IMDb user rating, rescaled
         to the same average and spread as the critic scores. Movies need {data.min_votes.toLocaleString()} IMDb
@@ -38,6 +40,28 @@ const CONFIG = {
         {Math.round(data.popularity_removed * 100)}% of it is removed. Movies under{' '}
         {DEFAULT_FLOOR.toLocaleString()} votes are left as they are. The IMDb column shows the original rating; hover to
         see what it counts as.</>,
+      <>Private to this computer. IMDb file downloaded {new Date(data.imdb_downloaded).toLocaleDateString()}.
+        Information courtesy of IMDb (https://www.imdb.com). Used with permission.</>,
+    ],
+  },
+  tv: {
+    noun: 'shows', column: 'Show', audience: 'Audiences', script: 'python scripts/blend_tv.py',
+    votes: true,
+    bands: [60.5, 39.5],
+    criticRankNote: 'Rank by critic score alone, among shows with 1,000+ IMDb votes',
+    itemUrl: m => m.url,
+    columns: [imdbColumn],
+    notes: data => [
+      <>Half the score is this site’s adjusted critic score for the whole show, the average of its seasons. The other half
+        is the show’s IMDb user rating, rescaled to the same average and spread as the critic scores. Shows need{' '}
+        {data.min_votes.toLocaleString()} IMDb votes and a clear IMDb match; the list starts at{' '}
+        {DEFAULT_FLOOR.toLocaleString()}+ votes, and the votes menu shows the rest. Ratings with few votes are pulled
+        slightly toward the average before blending.</>,
+      <>Gap compares percentiles: “Audiences +20” means the show sits 20 percentiles higher with IMDb voters than with
+        critics. The two don’t always judge the same episodes: critics often review only the early ones, or only some seasons.</>,
+      <>Adjust for popularity: shows with more votes tend to rate higher on IMDb than critics’ scores predict. How much of
+        that to remove was tested on movies, not TV, so the same amount is used here. The IMDb column shows the original
+        rating; hover to see what it counts as.</>,
       <>Private to this computer. IMDb file downloaded {new Date(data.imdb_downloaded).toLocaleDateString()}.
         Information courtesy of IMDb (https://www.imdb.com). Used with permission.</>,
     ],

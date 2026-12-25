@@ -7,7 +7,7 @@ import {
 // Critic + audience rankings, local dev server only: IMDb's terms don't allow
 // publishing the movies one. Production builds drop the import entirely.
 const BlendedRanking = import.meta.env.DEV ? lazy(() => import('./BlendedRanking.jsx')) : null;
-const BLENDED_TABS = import.meta.env.DEV ? { movies: 'Critics + Audiences', games: 'Critics + Players' } : {};
+const BLENDED_TABS = import.meta.env.DEV ? { movies: 'Critics + Audiences', tv: 'Critics + Audiences', games: 'Critics + Players' } : {};
 
 // Per-category presentation. `recentDays` is how far back the "recent" tab
 // looks; `forwardDays` admits items reviewed ahead of release.

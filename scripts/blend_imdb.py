@@ -74,21 +74,41 @@ def download(name):
     os.replace(path + '.part', path)
 
 
-def awk_filter(name, condition, columns, names):
-    """Stream one IMDb file through awk so only the needed rows reach pandas."""
+def fetch_files(names, refresh):
+    os.makedirs(IMDB, exist_ok=True)
+    todo = [f for f in names if refresh or not os.path.exists(os.path.join(IMDB, f'{f}.tsv.gz'))]
+    with ThreadPoolExecutor() as ex:
+        list(ex.map(download, todo))
+
+
+def awk_filter(name, condition, columns, names, tag='', ids=None):
+    """Stream one IMDb file through awk so only the needed rows reach pandas.
+
+    `tag` names a separate cache for a second set of rows from the same file;
+    `ids` keeps only rows whose first column is in it.
+    """
     path = os.path.join(IMDB, f'{name}.tsv.gz')
     # Reading the full files takes minutes, so keep the filtered rows
-    cache = os.path.join(IMDB, f'{name}.filtered.pkl')
+    cache = os.path.join(IMDB, f'{name}{tag}.filtered.pkl')
     if os.path.exists(cache) and os.path.getmtime(cache) > os.path.getmtime(path):
         return pd.read_pickle(cache)
     gz = subprocess.Popen(['gzip', '-dc', path], stdout=subprocess.PIPE)
-    prog = 'BEGIN{FS=OFS="\\t"} NR>1 && (%s) {print %s}' % (condition, ','.join(f'${c}' for c in columns))
-    awk = subprocess.Popen(['awk', prog], stdin=gz.stdout, stdout=subprocess.PIPE)
+    cols = ','.join(f'${c}' for c in columns)
+    if ids is None:
+        args = ['BEGIN{FS=OFS="\\t"} NR>1 && (%s) {print %s}' % (condition, cols)]
+    else:
+        id_file = os.path.join(IMDB, f'{name}{tag}.ids')
+        with open(id_file, 'w') as f:
+            f.write('\n'.join(ids) + '\n')
+        args = ['BEGIN{FS=OFS="\\t"} NR==FNR{ids[$1]; next} ($1 in ids) && (%s) {print %s}' % (condition, cols), id_file, '-']
+    awk = subprocess.Popen(['awk', *args], stdin=gz.stdout, stdout=subprocess.PIPE)
     gz.stdout.close()
     df = pd.read_csv(awk.stdout, sep='\t', names=names, quoting=3, dtype=str,
                      na_values='\\N', keep_default_na=False)
     if awk.wait() or gz.wait():
         raise RuntimeError(f'Failed reading {path}')
+    if ids is not None:
+        os.remove(id_file)
     df.to_pickle(cache)
     return df
 
@@ -170,32 +190,13 @@ def match(movies, titles, names):
     return ok[['movie_slug', 'tconst', 'how']]
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--refresh', action='store_true', help='download current IMDb files first')
-    args = ap.parse_args()
-    os.makedirs(IMDB, exist_ok=True)
-    todo = [f for f in FILES if args.refresh or not os.path.exists(os.path.join(IMDB, f'{f}.tsv.gz'))]
-    with ThreadPoolExecutor() as ex:
-        list(ex.map(download, todo))
+def blend(d, noun, removed=None):
+    """Rank titles by critics and IMDb, 50/50. Returns them with the critic/IMDb correlation.
 
-    movies = pd.read_csv(os.path.join(ROOT, 'data/adjusted_scores/adjusted_scores.csv'))
-    movies = movies.dropna(subset=['adjusted_score', 'raw_score', 'title']).drop_duplicates('movie_slug')
-    movies['year'] = pd.to_datetime(movies.release_date, errors='coerce').dt.year
-    movies['k'] = movies.title.map(norm)
-    movies = movies[movies.k != '']
-
-    titles, names = load_imdb(set(movies.k))
-    links = match(movies, titles, names)
-    if os.path.exists(OVERRIDES):
-        fixed = pd.read_csv(OVERRIDES, comment='#')
-        links = links[~links.movie_slug.isin(fixed.movie_slug) & ~links.tconst.isin(fixed.tconst)]
-        links = pd.concat([links, fixed[['movie_slug', 'tconst']].dropna()])
-
-    d = movies.merge(links, on='movie_slug').merge(
-        titles[['tconst', 'primary', 'imdb_year', 'averageRating', 'numVotes']], on='tconst')
-    d = d[d.numVotes >= MIN_VOTES].copy()
-
+    Needs adjusted_score, averageRating and numVotes. `removed` is how many IMDb
+    points per tenfold votes to take off for popularity; by default,
+    POPULARITY_REMOVED of the effect measured in `d`.
+    """
     core = d[d.numVotes >= CORE_VOTES]
     critic, imdb = core.adjusted_score, core.averageRating
     prior_votes = VOTE_SD ** 2 / imdb.var()
@@ -209,7 +210,9 @@ def main():
     core_log = log_votes[core.index]
     X = np.column_stack([np.ones(len(core)), critic, core_log])
     slope = np.linalg.lstsq(X, imdb, rcond=None)[0][2]
-    lift = (POPULARITY_REMOVED * slope * (log_votes - core_log.mean())).where(d.numVotes >= CORE_VOTES, 0)
+    if removed is None:
+        removed = POPULARITY_REMOVED * slope
+    lift = (removed * (log_votes - core_log.mean())).where(d.numVotes >= CORE_VOTES, 0)
     d['imdb_adjusted'] = d.imdb_shrunk - lift
     print(f'Boost at {CORE_VOTES:,} votes: {-lift.min():+.2f} IMDb points')
 
@@ -231,9 +234,36 @@ def main():
         d = d.sort_values([f'{prefix}blended', 'adjusted_score'], ascending=False)
         d[f'{prefix}blended_rank'] = range(1, len(d) + 1)
     d = d.sort_values('blended_rank')
-    print(f'Popularity effect {slope:.3f} IMDb points per tenfold votes; removed {POPULARITY_REMOVED:.0%}')
-    print(f'Ranked {len(d):,} movies with {MIN_VOTES:,}+ votes, {len(core):,} with {CORE_VOTES:,}+; '
+    print(f'Popularity effect {slope:.3f} IMDb points per tenfold votes; removed {removed:.3f}')
+    print(f'Ranked {len(d):,} {noun} with {MIN_VOTES:,}+ votes, {len(core):,} with {CORE_VOTES:,}+; '
           f'critic/IMDb r = {critic.corr(imdb):.3f} among the latter')
+    return d, critic.corr(imdb)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--refresh', action='store_true', help='download current IMDb files first')
+    args = ap.parse_args()
+    fetch_files(FILES, args.refresh)
+
+    movies = pd.read_csv(os.path.join(ROOT, 'data/adjusted_scores/adjusted_scores.csv'))
+    movies = movies.dropna(subset=['adjusted_score', 'raw_score', 'title']).drop_duplicates('movie_slug')
+    movies['year'] = pd.to_datetime(movies.release_date, errors='coerce').dt.year
+    movies['k'] = movies.title.map(norm)
+    movies = movies[movies.k != '']
+
+    titles, names = load_imdb(set(movies.k))
+    links = match(movies, titles, names)
+    if os.path.exists(OVERRIDES):
+        fixed = pd.read_csv(OVERRIDES, comment='#')
+        links = links[~links.movie_slug.isin(fixed.movie_slug) & ~links.tconst.isin(fixed.tconst)]
+        links = pd.concat([links, fixed[['movie_slug', 'tconst']].dropna()])
+
+    d = movies.merge(links, on='movie_slug').merge(
+        titles[['tconst', 'primary', 'imdb_year', 'averageRating', 'numVotes']], on='tconst')
+    d = d[d.numVotes >= MIN_VOTES].copy()
+
+    d, corr = blend(d, 'movies')
     d.to_csv(os.path.join(OUT, 'movies_blended.csv'), index=False)
 
     items = [{
@@ -249,7 +279,7 @@ def main():
     imdb_date = datetime.fromtimestamp(os.path.getmtime(os.path.join(IMDB, 'title.ratings.tsv.gz')))
     with open(os.path.join(OUT, 'movies_blended.json'), 'w') as f:
         json.dump({'updated': datetime.now().isoformat(), 'imdb_downloaded': imdb_date.isoformat(),
-                   'min_votes': MIN_VOTES, 'popularity_removed': POPULARITY_REMOVED, 'correlation': round(critic.corr(imdb), 2), 'items': items},
+                   'min_votes': MIN_VOTES, 'popularity_removed': POPULARITY_REMOVED, 'correlation': round(corr, 2), 'items': items},
                   f, separators=(',', ':'), allow_nan=False)
 
 
