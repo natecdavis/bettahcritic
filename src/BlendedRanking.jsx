@@ -70,7 +70,7 @@ const CONFIG = {
     noun: 'albums', column: 'Album', audience: 'Listeners', script: 'python scripts/blend_music.py',
     bands: [60.5, 39.5],
     searchLabel: 'Search albums or artists...',
-    banner: data => `Covers albums through ${data.covers_through} only. Newer albums have no listener scores yet, so they aren’t ranked here.`,
+    banner: data => `Covers albums through ${data.covers_through} only. About half of albums since late 2020 are missing too, mostly lesser-known ones without enough listener ratings.`,
     criticRankNote: 'Rank by critic score alone, among the albums in this list',
     itemUrl: m => m.url,
     columns: [{
@@ -92,8 +92,9 @@ const CONFIG = {
       <>Users marked * are far from what critics’ scores predict, sometimes because of a fan campaign, so they count as less
         extreme.</>,
       <>Gap compares percentiles: “Listeners +20” means the album sits 20 percentiles higher with listeners than with critics.</>,
-      <>Private to this computer. Listener scores are a snapshot from {externalLink('https://www.kaggle.com/datasets/kauvinlucas/30000-albums-aggregated-review-ratings', 'a Kaggle dataset')}{' '}
-        covering albums through {data.covers_through}; they don’t update. Not affiliated with or endorsed by Album of the
+      <>Private to this computer. Listener scores are snapshots from two Kaggle datasets and don’t update: {externalLink('https://www.kaggle.com/datasets/matteodelseppia/album-of-the-year-best-albums-1965-2025', 'one')}{' '}
+        with Album of the Year scores through {data.covers_through}, and {externalLink('https://www.kaggle.com/datasets/kauvinlucas/30000-albums-aggregated-review-ratings', 'an older one')}{' '}
+        with Album of the Year and Metacritic user scores through October 2020. Not affiliated with or endorsed by Album of the
         Year or Metacritic.</>,
     ],
   },

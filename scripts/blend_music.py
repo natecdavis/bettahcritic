@@ -6,11 +6,15 @@ Blended album ranking: adjusted critic score + listener scores, 50/50.
 PERSONAL USE ONLY: everything stays in data/blended/ (gitignored) and only the
 local dev server shows it. The adjusted critic scores are read, never changed.
 
-Listener scores are Album of the Year and Metacritic user scores from a Kaggle
-dataset collected up to October 2020, so later albums can't be ranked:
-https://www.kaggle.com/datasets/kauvinlucas/30000-albums-aggregated-review-ratings
-Save its album_ratings.csv in data/blended/music_sources/aoty_mc_2020/.
-No permitted source of newer scores was found (searched 2026-12-25).
+Listener scores come from two Kaggle snapshots, saved in data/blended/music_sources/:
+- aoty_2025/aoty_merged.csv: Album of the Year user scores to 13 April 2025, only
+  for albums with roughly 50-150+ ratings (about half of ours since late 2020).
+  https://www.kaggle.com/datasets/matteodelseppia/album-of-the-year-best-albums-1965-2025
+- aoty_mc_2020/album_ratings.csv: Album of the Year and Metacritic user scores to
+  October 2020. Its AOTY score is used where the newer file lacks the album.
+  https://www.kaggle.com/datasets/kauvinlucas/30000-albums-aggregated-review-ratings
+The two agree on AOTY scores (r = 0.96 at 20+ ratings). Later albums can't be
+ranked: no usable source of newer scores was found (searched 2026-12-26).
 
 How the listener half is made (checks run 2026-12-25):
 - With plenty of ratings, both audiences track critics (r = 0.72 AOTY, 0.52
@@ -36,7 +40,9 @@ from blend_games import CRITIC_WEIGHT, OUT, ROOT, USER_LIMIT, fill, predict, zsc
 from blend_imdb import norm
 
 SOURCE = os.path.join(OUT, 'music_sources', 'aoty_mc_2020', 'album_ratings.csv')
-COVERS_THROUGH = 'October 2020'
+NEWER = os.path.join(OUT, 'music_sources', 'aoty_2025', 'aoty_merged.csv')
+NEWER_DATE = '2025-04-13'
+COVERS_THROUGH = 'April 2025'
 # Ratings at which each audience counts for half its share
 AOTY_HALF, USER_HALF = 6, 20
 # An album needs one of these
@@ -52,6 +58,23 @@ def title_key(title):
 def artist_words(artist):
     a = re.sub(r'\s*\[.*?\]', '', str(artist)).replace('!!!', 'chkchkchk')
     return frozenset(norm(a).split()) - {'the', 'and', 'feat', 'with', 'featuring'}
+
+
+def load_newer(d):
+    """AOTY user score and rating count from the 2025 snapshot, indexed by slug."""
+    s = pd.read_csv(NEWER)
+    s = s[s.rating_type == 'Users'].rename(columns={'rating': 'aoty', 'num_ratings': 'aoty_n', 'year': 'source_year'})
+    s = s.drop_duplicates('link').reset_index(drop=True)
+    s['row'], s['k'], s['who_s'] = s.index, s.title.map(title_key), s.artist.map(artist_words)
+    j = d.loc[d.release_date <= NEWER_DATE, ['slug', 'year']].assign(
+        k=d.title.map(title_key), who=d.subtitle.map(artist_words))
+    j = j[j.k != ''].merge(s[['row', 'k', 'who_s', 'source_year', 'aoty', 'aoty_n']], on='k')
+    j['same'] = j.who == j.who_s
+    subset = pd.Series([bool(a and b) and (a <= b or b <= a) for a, b in zip(j.who, j.who_s)], index=j.index)
+    j['off'] = (j.year - j.source_year).abs()
+    j = j[(j.same & (j.off <= 2)) | (subset & (j.off <= 1))]
+    j = j.sort_values(['same', 'off', 'aoty_n', 'slug'], ascending=[False, True, False, True], kind='stable')
+    return j.drop_duplicates('slug').drop_duplicates('row').set_index('slug')[['aoty', 'aoty_n']]
 
 
 def load():
@@ -78,6 +101,10 @@ def load():
     j = j.drop_duplicates('slug').drop_duplicates('row')
     print(f'Matched {len(j):,} of {len(d):,} albums ({(d.year <= 2020).sum():,} of them from 2020 or earlier)')
     d = d.merge(j[['slug', 'user_score', 'user_n', 'aoty', 'aoty_n']], on='slug', how='left')
+    new = load_newer(d)
+    print(f'Newer AOTY scores for {len(new):,} albums, {(~new.index.isin(d.slug[d.aoty.notna()])).sum():,} of them without an older one')
+    for c in ('aoty', 'aoty_n'):
+        d[c] = d.slug.map(new[c]).fillna(d[c])
     d.loc[d.user_score.isna(), 'user_n'] = np.nan
     return d[(d.aoty_n >= AOTY_MIN) | (d.user_n >= USER_MIN)].reset_index(drop=True)
 
