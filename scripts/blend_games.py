@@ -30,6 +30,8 @@ How the player half is made (checks run 2026-12-25):
 
 import argparse
 import json
+from pathlib import Path
+import tempfile
 import os
 from datetime import datetime
 
@@ -58,7 +60,12 @@ def refresh_users():
     df = pd.DataFrame(rows, columns=['slug', 'user_score']).drop_duplicates('slug')
     if len(df) < 10000:
         raise RuntimeError(f'Listing looks incomplete ({len(df)} games); keeping the saved user scores')
-    df.to_csv(USERS, index=False)
+    if os.path.exists(USERS):
+        old = pd.read_csv(USERS)
+        if len(df) < len(old) * .9 or df.user_score.count() < old.user_score.count() * .9:
+            raise RuntimeError('Metacritic coverage dropped more than 10%, keeping saved scores')
+    df.to_csv(USERS + '.part', index=False)
+    os.replace(USERS + '.part', USERS)
     print(f'Refreshed user scores for {len(df):,} games')
 
 
@@ -188,7 +195,6 @@ def main():
     d['critic_rank'] = d.adjusted_score.rank(ascending=False, method='min').astype(int)
     d = d.sort_values(['blended', 'adjusted_score'], ascending=False)
     d['blended_rank'] = range(1, len(d) + 1)
-    d.to_csv(os.path.join(OUT, 'games_blended.csv'), index=False)
 
     def val(x, f=lambda v: v):
         return None if pd.isna(x) else f(x)
@@ -206,10 +212,16 @@ def main():
     } for r in d.itertuples()]
     steam_date = datetime.fromtimestamp(os.path.getmtime(os.path.join(OUT, 'steam', 'reviews.csv')))
     rawg_date = datetime.fromtimestamp(os.path.getmtime(os.path.join(OUT, 'rawg', 'ratings.csv')))
-    with open(os.path.join(OUT, 'games_blended.json'), 'w') as f:
-        json.dump({'updated': datetime.now().isoformat(), 'steam_downloaded': steam_date.isoformat(),
-                   'rawg_downloaded': rawg_date.isoformat(),
-                   'items': items}, f, separators=(',', ':'), allow_nan=False)
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        csv_file = Path(tmp) / 'games_blended.csv'
+        json_file = Path(tmp) / 'games_blended.json'
+        d.to_csv(csv_file, index=False)
+        with json_file.open('w') as f:
+            json.dump({'updated': datetime.now().isoformat(), 'steam_downloaded': steam_date.isoformat(),
+                       'rawg_downloaded': rawg_date.isoformat(),
+                       'items': items}, f, separators=(',', ':'), allow_nan=False)
+        csv_file.replace(Path(OUT) / csv_file.name)
+        json_file.replace(Path(OUT) / json_file.name)
 
 
 if __name__ == '__main__':

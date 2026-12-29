@@ -60,4 +60,25 @@ else
   git push
 fi
 
+# Private snapshots and rankings stay under data/blended/, outside the push.
+echo "==== private book ratings ===="
+if ! ./scripts/refresh_hardcover.sh; then
+  echo "WARNING: private book refresh incomplete. See warnings above."
+fi
+
+echo "==== private movie and TV ratings ===="
+if ! python -u scripts/refresh_imdb.py; then
+  echo "WARNING: private movie or TV refresh incomplete. See warnings above. Will retry tomorrow."
+fi
+
+echo "==== private music ratings ===="
+if ! python -u scripts/refresh_music.py; then
+  echo "WARNING: private music refresh incomplete. See warnings above. Will retry tomorrow."
+fi
+
+echo "==== private game ratings ===="
+if ! python -u scripts/refresh_games.py; then
+  echo "WARNING: private game refresh incomplete. Will retry tomorrow."
+fi
+
 echo "Done: $(date)"

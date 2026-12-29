@@ -72,24 +72,28 @@ def build_links():
           & ~j.appid.isin(by_id.appid)]
     links = pd.concat([by_id.assign(how='id'),
                        j[['item_slug', 'appid']].rename(columns={'item_slug': 'slug'}).assign(how='title')])
-    links.to_csv(LINKS, index=False)
+    if links.empty or (os.path.exists(LINKS) and len(links) < .9 * len(pd.read_csv(LINKS))):
+        raise ValueError('Steam link coverage dropped, retaining previous matches')
+    links.to_csv(LINKS + '.part', index=False)
+    os.replace(LINKS + '.part', LINKS)
     print(f'{links.slug.nunique():,} of {len(games):,} games linked to Steam '
           f'({by_id.slug.nunique():,} by id, {len(j):,} by title)', flush=True)
     return links
 
 
-def fetch(appids):
+def fetch(appids, output=REVIEWS):
     lock, stop = threading.Lock(), threading.Event()
-    new = not os.path.exists(REVIEWS)
+    new = not os.path.exists(output)
     done = 0
-    with open(REVIEWS, 'a', newline='') as f, ThreadPoolExecutor(WORKERS) as ex:
+    failures = 0
+    with open(output, 'a', newline='') as f, ThreadPoolExecutor(WORKERS) as ex:
         out = csv.writer(f)
         if new:
             out.writerow(COLUMNS)
         local = threading.local()
 
         def one(appid):
-            nonlocal done
+            nonlocal done, failures
             if not hasattr(local, 's'):
                 local.s = requests.Session()
             for attempt in range(6):
@@ -99,19 +103,27 @@ def fetch(appids):
                 try:
                     r = local.s.get(API, timeout=30, params={
                         'appid': appid, 'num_per_page': 1, 'purchase_type': 'all', 'languages[0]': 'all'})
-                    if r.status_code == 403:
-                        print('Steam refused the request (403); stopping', flush=True)
+                    if r.status_code in (403, 429):
+                        print(f'Steam refused the request ({r.status_code}); stopping', flush=True)
                         stop.set()
                         return
-                    if r.status_code == 429 or r.status_code >= 500:
+                    if r.status_code >= 500:
                         time.sleep(30 * (attempt + 1))
                         continue
                     r.raise_for_status()
                     q = (r.json().get('response') or r.json()).get('query_summary') or {}
+                    if 'total_positive' not in q or 'total_negative' not in q:
+                        if q.get('total_reviews') != 0:
+                            print(f'No valid Steam totals for {appid}', flush=True)
+                            return
                     break
                 except (requests.RequestException, ValueError):
                     time.sleep(5 * (attempt + 1))
             else:
+                with lock:
+                    failures += 1
+                    if failures >= WORKERS:
+                        stop.set()
                 print(f'gave up on app {appid}', flush=True)
                 return
             with lock:
@@ -124,7 +136,7 @@ def fetch(appids):
 
         list(ex.map(one, appids))
     print(f'Fetched {done:,} of {len(appids):,}')
-    return not stop.is_set()
+    return done == len(appids)
 
 
 def main():

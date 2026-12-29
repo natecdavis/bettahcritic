@@ -15,6 +15,8 @@ IMDb rating it says nothing further about what critics thought.
 """
 
 import argparse
+import tempfile
+from pathlib import Path
 import json
 import os
 from datetime import datetime
@@ -101,7 +103,7 @@ def main():
     links = match(shows, show_seasons, titles, names, seasons)
     d = shows.merge(links, on='slug').merge(titles[['tconst', 'primary', 'imdb_year', 'averageRating', 'numVotes']], on='tconst')
     d, corr = blend(d[d.numVotes >= MIN_VOTES].copy(), 'shows', removed=POPULARITY_POINTS)
-    d.to_csv(os.path.join(OUT, 'tv_blended.csv'), index=False)
+
 
     items = [{
         'slug': r.slug, 'title': r.title, 'year': int(r.first_year), 'genre': r.genre or 'Unknown',
@@ -114,10 +116,16 @@ def main():
         'critic_rank': r.critic_rank,
     } for r in d.itertuples()]
     imdb_date = datetime.fromtimestamp(os.path.getmtime(os.path.join(IMDB, 'title.ratings.tsv.gz')))
-    with open(os.path.join(OUT, 'tv_blended.json'), 'w') as f:
-        json.dump({'updated': datetime.now().isoformat(), 'imdb_downloaded': imdb_date.isoformat(),
-                   'min_votes': MIN_VOTES, 'correlation': round(corr, 2), 'items': items},
-                  f, separators=(',', ':'), allow_nan=False)
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        csv_file = Path(tmp) / 'tv_blended.csv'
+        json_file = Path(tmp) / 'tv_blended.json'
+        d.to_csv(csv_file, index=False)
+        with json_file.open('w') as f:
+            json.dump({'updated': datetime.now().isoformat(), 'imdb_downloaded': imdb_date.isoformat(),
+                       'min_votes': MIN_VOTES, 'correlation': round(corr, 2), 'items': items},
+                      f, separators=(',', ':'), allow_nan=False)
+        csv_file.replace(Path(OUT) / csv_file.name)
+        json_file.replace(Path(OUT) / json_file.name)
 
 
 if __name__ == '__main__':

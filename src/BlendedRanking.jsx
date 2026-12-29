@@ -27,20 +27,31 @@ const CONFIG = {
     bands: [60.5, 39.5], // same cutoffs as SCORE_BANDS in App.jsx
     criticRankNote: 'Rank by critic score alone, among movies with 1,000+ IMDb votes',
     itemUrl: m => `/movie/${m.slug}/`,
-    columns: [imdbColumn],
+    columns: [imdbColumn, {
+      field: 'lb_score', label: 'Letterboxd', title: 'Letterboxd rating out of 5',
+      cellTitle: m => m.lb_score == null ? undefined :
+        `${m.lb_votes.toLocaleString()} ratings · ${Math.round(100 * m.lb_weight)}% of the audience score`,
+      cell: m => m.lb_score == null ? '—' :
+        externalLink(`https://letterboxd.com/film/${encodeURIComponent(m.lb_slug)}/`, m.lb_score.toFixed(2)),
+    }],
     notes: data => [
-      <>Half the score is this site’s adjusted critic score. The other half is the IMDb user rating, rescaled
-        to the same average and spread as the critic scores. Movies need {data.min_votes.toLocaleString()} IMDb
-        votes and a clear IMDb match; the list starts at {DEFAULT_FLOOR.toLocaleString()}+ votes, and the votes menu
-        shows the rest. Ratings with few votes are pulled slightly toward the average before blending.</>,
-      <>Gap compares percentiles: “Audiences +20” means the movie sits 20 percentiles higher with IMDb voters than
+      <>Critics and audiences each contribute half. Movies need a clear IMDb match and at least {data.min_votes.toLocaleString()} IMDb
+        votes. The list starts at {DEFAULT_FLOOR.toLocaleString()} votes. The votes menu shows the rest.</>,
+      <>IMDb supplies the audience score when Letterboxd has fewer than 500 ratings or no unique IMDb match.
+        Otherwise Letterboxd contributes 25% of the audience score, reduced to 5% for films released from 2015
+        onward with fewer than 10,000 Letterboxd ratings. We put the ratings on a common scale within each
+        period and vote range. Hover over a Letterboxd rating for its count and weight.</>,
+      <>Gap compares percentiles. “Audiences +20” means the movie ranks 20 percentiles higher with viewers than
         with critics. Fan campaigns and protest votes aren’t filtered out.</>,
       <>Adjust for popularity: movies with more votes tend to rate higher on IMDb than critics’ scores predict. A test on
         MovieLens ratings suggested most of that comes from who rates popular movies, so{' '}
         {Math.round(data.popularity_removed * 100)}% of it is removed. Movies under{' '}
         {DEFAULT_FLOOR.toLocaleString()} votes are left as they are. The IMDb column shows the original rating; hover to
         see what it counts as.</>,
-      <>Private to this computer. IMDb file downloaded {new Date(data.imdb_downloaded).toLocaleDateString()}.
+      <>Private to this computer. The daily update checks the{' '}
+        {externalLink('https://huggingface.co/datasets/titouann/letterboxd-140M-movies-ratings-2026', 'Letterboxd dataset')}.
+        {data.lb_release && ` Release dated ${data.lb_release}. `}Individual ratings can be older.{' '}
+        IMDb file downloaded {new Date(data.imdb_downloaded).toLocaleDateString()}.
         Information courtesy of IMDb (https://www.imdb.com). Used with permission.</>,
     ],
   },
@@ -70,7 +81,7 @@ const CONFIG = {
     noun: 'albums', column: 'Album', audience: 'Listeners', script: 'python scripts/blend_music.py',
     bands: [60.5, 39.5],
     searchLabel: 'Search albums or artists...',
-    banner: data => `Covers albums through ${data.covers_through} only. About half of albums since late 2020 are missing too, mostly lesser-known ones without enough listener ratings.`,
+    banner: data => `Listener ratings cover ${data.items.length.toLocaleString()} of ${data.catalog_size.toLocaleString()} albums. The latest qualifying release is from ${data.covers_through}. Recent coverage is partial.`,
     criticRankNote: 'Rank by critic score alone, among the albums in this list',
     itemUrl: m => m.url,
     columns: [{
@@ -82,18 +93,28 @@ const CONFIG = {
       cellTitle: m => (m.user_score == null ? undefined : `${m.user_ratings.toLocaleString()} ratings${m.user_limited
         ? `; counted as less extreme: far ${m.user_limited > 0 ? 'below' : 'above'} what critics’ scores predict` : ''}`),
       cell: m => (m.user_score == null ? '—' : `${m.user_score.toFixed(1)}${m.user_limited ? '*' : ''}`),
+    }, {
+      field: 'bea_score', label: 'BEA', title: 'Best Ever Albums listener rating out of 100',
+      cellTitle: m => m.bea_score == null ? undefined : `${m.bea_ratings.toLocaleString()} ratings`,
+      cell: m => m.bea_score == null ? '—' : externalLink(`https://www.besteveralbums.com/thechart.php?a=${m.bea_id}`, m.bea_score),
+    }, {
+      field: 'mb_score', label: 'MB', title: 'MusicBrainz release group rating out of 5',
+      cellTitle: m => m.mb_score == null ? undefined : `${m.mb_ratings.toLocaleString()} ratings`,
+      cell: m => m.mb_score == null ? '—' : externalLink(`https://musicbrainz.org/release-group/${m.mb_id}`, m.mb_score.toFixed(1)),
     }],
     notes: data => [
-      <>Half the score is this site’s adjusted critic score. The other half is listeners: Album of the Year and Metacritic
-        user scores, counted equally and rescaled to the same average and spread as the critic scores.</>,
-      <>Scores with few ratings count for less. The rest of their share, or a missing score, is filled with a best guess
-        from the critic score and the other audience. Albums need at least 5 Album of the Year ratings or 15 Metacritic
-        user ratings.</>,
+      <>Adjusted critics and listeners each contribute half of the blend. An album needs at least 5 Album of the Year
+        ratings, 15 Metacritic user ratings, 20 Best Ever Albums ratings or 5 MusicBrainz ratings.</>,
+      <>The listener estimate uses the available audiences. Sparse Album of the Year and Metacritic ratings draw on
+        critics and the other audience. We calibrate Best Ever Albums and MusicBrainz against albums with established
+        listener scores. MusicBrainz gets less weight, especially below 10 votes. Best Ever Albums already adjusts
+        for small samples.</>,
       <>Users marked * are far from what critics’ scores predict, sometimes because of a fan campaign, so they count as less
         extreme.</>,
       <>Gap compares percentiles: “Listeners +20” means the album sits 20 percentiles higher with listeners than with critics.</>,
-      <>Private to this computer. Listener scores are snapshots from two Kaggle datasets and don’t update: {externalLink('https://www.kaggle.com/datasets/matteodelseppia/album-of-the-year-best-albums-1965-2025', 'one')}{' '}
-        with Album of the Year scores through {data.covers_through}, and {externalLink('https://www.kaggle.com/datasets/kauvinlucas/30000-albums-aggregated-review-ratings', 'an older one')}{' '}
+      <>Private to this computer. The daily update checks for new ratings from {externalLink('https://www.besteveralbums.com/howitworks', 'Best Ever Albums')} and{' '}
+        {externalLink('https://musicbrainz.org/', 'MusicBrainz')}. The original sources are two Kaggle datasets, {externalLink('https://www.kaggle.com/datasets/matteodelseppia/album-of-the-year-best-albums-1965-2025', 'one')}{' '}
+        with Album of the Year scores through April 2025, and {externalLink('https://www.kaggle.com/datasets/kauvinlucas/30000-albums-aggregated-review-ratings', 'an older one')}{' '}
         with Album of the Year and Metacritic user scores through October 2020. Not affiliated with or endorsed by Album of the
         Year or Metacritic.</>,
     ],
@@ -127,8 +148,8 @@ const CONFIG = {
         critics.</>,
       <>Readers rate nonfiction higher than fiction, so each book’s rating is compared with others of its kind.</>,
       <>Later books in a series may rank too high: readers who didn’t like the earlier ones have usually stopped.</>,
-      <>Private to this computer. Ratings from {externalLink('https://hardcover.app/', 'Hardcover')},{' '}
-        {new Date(data.hardcover_downloaded).toLocaleDateString()}, and the{' '}
+      <>Private to this computer. {externalLink('https://hardcover.app/', 'Hardcover')} ratings refresh every 30 days. Last update{' '}
+        {new Date(data.hardcover_downloaded).toLocaleDateString()}. Amazon ratings come from the fixed{' '}
         {externalLink('https://amazon-reviews-2023.github.io/', 'Amazon Reviews 2023')} dataset. Not affiliated with or
         endorsed by Hardcover, Amazon or Book Marks.</>,
     ],
@@ -163,8 +184,9 @@ const CONFIG = {
       <>Users marked * are far from what critics’ scores predict, often because of a protest campaign, so they count as less
         extreme. Steam leaves out the review bombs it has flagged.</>,
       <>Gap compares percentiles: “Players +20” means the game sits 20 percentiles higher with players than with critics.</>,
-      <>Private to this computer. Steam totals from {new Date(data.steam_downloaded).toLocaleDateString()}; user ratings
-        from {externalLink('https://rawg.io/', 'RAWG')}, {new Date(data.rawg_downloaded).toLocaleDateString()}. Not
+      <>Private to this computer. Metacritic user scores refresh daily. Steam totals refresh daily for games
+        released in the last 90 days and every 30 days for older games. The last Steam update was{' '}
+        {new Date(data.steam_downloaded).toLocaleDateString()}. {externalLink('https://rawg.io/', 'RAWG')} ratings refresh weekly. Last update{' '} {new Date(data.rawg_downloaded).toLocaleDateString()}. Not
         affiliated with or endorsed by Valve, RAWG or Metacritic.</>,
     ],
   },

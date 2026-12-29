@@ -1,12 +1,17 @@
 """
-Blended movie ranking: adjusted critic score + IMDb audience score, 50/50.
+Blended movie ranking: adjusted critic score + IMDb and Letterboxd audience scores, 50/50.
 
 PERSONAL USE ONLY. IMDb's free datasets may not be republished as an online
 movie database, so everything this writes stays in data/blended/ (gitignored)
 and only the local dev server shows it. Do not write to public/data/.
 
     python scripts/blend_imdb.py             # reuse downloaded IMDb files
-    python scripts/blend_imdb.py --refresh   # download current ones first
+    python scripts/blend_imdb.py --refresh   # refresh IMDb only
+
+    python scripts/refresh_letterboxd.py     # check the film table and rebuild
+
+The original screen audit is the fallback until the first Letterboxd update.
+Only unique IMDb IDs qualify.
 
 The adjusted critic scores are read, never changed. IMDb averages are put on
 the critic scale (same mean and spread across movies with CORE_VOTES+ votes),
@@ -16,13 +21,16 @@ most of the lift that popular movies get from who rates them is removed.
 """
 
 import argparse
+import gzip
 import json
 import os
 import re
 import subprocess
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -67,11 +75,34 @@ def norm(title):
     return ' '.join(words)
 
 
+HEADERS = {
+    'title.ratings': 'tconst averageRating numVotes',
+    'title.basics': 'tconst titleType primaryTitle originalTitle isAdult startYear endYear runtimeMinutes genres',
+    'title.akas': 'titleId ordering title region language types attributes isOriginalTitle',
+    'title.episode': 'tconst parentTconst seasonNumber episodeNumber',
+}
+
+
 def download(name):
-    path = os.path.join(IMDB, f'{name}.tsv.gz')
-    subprocess.run(['curl', '-fsS', '-o', path + '.part', f'https://datasets.imdbws.com/{name}.tsv.gz'], check=True)
-    subprocess.run(['gzip', '-t', path + '.part'], check=True)
-    os.replace(path + '.part', path)
+    """Validate a staged file before replacing the last working snapshot."""
+    path = Path(IMDB) / f'{name}.tsv.gz'
+    with tempfile.TemporaryDirectory(dir=IMDB) as tmp:
+        staged = Path(tmp) / path.name
+        subprocess.run(['curl', '-fsS', '--max-time', '1800', '--retry', '2',
+                        '-o', str(staged), f'https://datasets.imdbws.com/{path.name}'], check=True)
+        if path.exists() and staged.stat().st_size < path.stat().st_size * 0.9:
+            raise ValueError(f'{name} shrank by over 10%')
+        with gzip.open(staged, 'rt') as f:
+            if f.readline().rstrip().split('\t') != HEADERS[name].split() or not f.readline():
+                raise ValueError(f'Unexpected or empty {name} file')
+        if name == 'title.ratings':
+            ratings = pd.read_csv(staged, sep='\t')
+            if (not ratings.tconst.is_unique or not ratings.tconst.str.fullmatch(r'tt[0-9]+', na=False).all()
+                    or not ratings.averageRating.between(1, 10).all() or not (ratings.numVotes > 0).all()):
+                raise ValueError('Invalid IMDb ratings')
+        else:
+            subprocess.run(['gzip', '-t', str(staged)], check=True)
+        staged.replace(path)
 
 
 def fetch_files(names, refresh):
@@ -190,6 +221,73 @@ def match(movies, titles, names):
     return ok[['movie_slug', 'tconst', 'how']]
 
 
+LB_FILE = os.path.join(OUT, 'screen_audit', 'films.parquet')
+LB_LIVE = os.path.join(OUT, 'letterboxd', 'films.parquet')
+LB_MIN = 500
+LB_LARGE = 10000
+LB_ERA = 2015
+
+
+def letterboxd_file():
+    live = Path(LB_LIVE)
+    return live if live.exists() else Path(LB_FILE)
+
+
+def letterboxd_rows(path):
+    """Use platform aggregates, not the snapshot's sampled rating mean."""
+    import duckdb
+    lb = duckdb.connect().execute("""
+        SELECT imdb_id AS tconst, film_slug AS lb_slug, letterboxd_rating AS lb,
+               letterboxd_rating_count AS lb_votes
+        FROM read_parquet(?)
+        WHERE imdb_id IS NOT NULL
+        QUALIFY count(*) OVER (PARTITION BY imdb_id) = 1
+    """, [str(path)]).df()
+    lb = lb[lb.lb.between(0.5, 5) & (lb.lb_votes >= LB_MIN)].copy()
+    return lb
+
+
+def validate_letterboxd(candidate, cached):
+    old = letterboxd_rows(cached)
+    new = letterboxd_rows(candidate)
+    if new.empty or new.lb_slug.isna().any() or new.lb_slug.duplicated().any():
+        raise ValueError('Invalid Letterboxd film identifiers')
+    if old.tconst.isin(new.tconst).mean() < 0.95:
+        raise ValueError('Letterboxd update lost over 5% of qualifying IDs')
+    # Test actual coverage, including every calibration band, before replacing the cache.
+    previous = Path(OUT) / 'movies_blended.csv'
+    if previous.exists():
+        d = pd.read_csv(previous, usecols=['tconst', 'year', 'numVotes', 'imdb_adjusted'])
+        test = add_letterboxd(d, new)
+        movie_audience(test, test.imdb_adjusted)
+
+
+def add_letterboxd(d, lb=None):
+    if lb is None:
+        lb = letterboxd_rows(letterboxd_file())
+    d = d.merge(lb, on='tconst', how='left', validate='1:1')
+    # Five release-year folds, compared with MC, MovieLens, TMDB and RT.
+    # 25% was near the best average gain except for newer, lower-volume films.
+    d['lb_weight'] = np.where(d.lb.isna(), 0.0,
+        np.where((d.year >= LB_ERA) & (d.lb_votes < LB_LARGE).fillna(False), 0.05, 0.25))
+    print(f'Letterboxd: {d.lb.count():,} unique IMDb matches at {LB_MIN}+ ratings')
+    return d
+
+
+def movie_audience(d, rating):
+    """Map Letterboxd into IMDb units within each era and rating-volume band."""
+    result = rating.copy()
+    eligible = d[d.lb_weight > 0]
+    for _, group in eligible.groupby([eligible.year >= LB_ERA, eligible.lb_votes >= LB_LARGE]):
+        ref = group[group.numVotes >= CORE_VOTES]
+        if len(ref) < 100 or not ref.lb.std() > 0:
+            raise ValueError('Insufficient Letterboxd calibration sample')
+        target = rating.loc[ref.index]
+        mapped = target.mean() + (group.lb - ref.lb.mean()) * target.std() / ref.lb.std()
+        result.loc[group.index] += group.lb_weight * (mapped - rating.loc[group.index])
+    return result
+
+
 def blend(d, noun, removed=None):
     """Rank titles by critics and IMDb, 50/50. Returns them with the critic/IMDb correlation.
 
@@ -226,6 +324,8 @@ def blend(d, noun, removed=None):
     d['critic_rank'] = 1 + len(core) - np.searchsorted(np.sort(critic), d.adjusted_score, 'right')
     # The default blend, and the `plain` one without the popularity adjustment
     for prefix, rating in (('', d.imdb_adjusted), ('plain_', d.imdb_shrunk)):
+        if 'lb_weight' in d:
+            rating = movie_audience(d, rating)
         ref = rating[core.index]
         audience = critic.mean() + (rating - ref.mean()) / ref.std() * critic.std()
         d[f'{prefix}blended'] = CRITIC_WEIGHT * d.adjusted_score + (1 - CRITIC_WEIGHT) * audience
@@ -246,6 +346,10 @@ def main():
     args = ap.parse_args()
     fetch_files(FILES, args.refresh)
 
+    build_movies()
+
+
+def build_movies():
     movies = pd.read_csv(os.path.join(ROOT, 'data/adjusted_scores/adjusted_scores.csv'))
     movies = movies.dropna(subset=['adjusted_score', 'raw_score', 'title']).drop_duplicates('movie_slug')
     movies['year'] = pd.to_datetime(movies.release_date, errors='coerce').dt.year
@@ -263,24 +367,35 @@ def main():
         titles[['tconst', 'primary', 'imdb_year', 'averageRating', 'numVotes']], on='tconst')
     d = d[d.numVotes >= MIN_VOTES].copy()
 
-    d, corr = blend(d, 'movies')
-    d.to_csv(os.path.join(OUT, 'movies_blended.csv'), index=False)
+    d, corr = blend(add_letterboxd(d), 'movies')
+
 
     items = [{
         'slug': r.movie_slug, 'title': r.title, 'year': int(r.year),
         'genre': str(r.genre).split(',')[0].strip() if pd.notna(r.genre) else 'Unknown',
         'blended_score': round(r.blended, 1), 'adjusted_score': round(r.adjusted_score, 1),
         'n_reviews': int(r.n_reviews), 'imdb_id': r.tconst, 'imdb_rating': r.averageRating,
+        'lb_score': round(r.lb, 2) if r.lb_weight else None,
+        'lb_votes': int(r.lb_votes) if r.lb_weight else None,
+        'lb_slug': r.lb_slug if r.lb_weight else None, 'lb_weight': r.lb_weight,
         'imdb_votes': int(r.numVotes), 'imdb_adjusted': round(r.imdb_adjusted, 1),
         'gap': round(r.gap), 'blended_rank': r.blended_rank,
         'plain_score': round(r.plain_blended, 1), 'plain_gap': round(r.plain_gap), 'plain_rank': r.plain_blended_rank,
         'critic_rank': r.critic_rank,
     } for r in d.itertuples()]
     imdb_date = datetime.fromtimestamp(os.path.getmtime(os.path.join(IMDB, 'title.ratings.tsv.gz')))
-    with open(os.path.join(OUT, 'movies_blended.json'), 'w') as f:
-        json.dump({'updated': datetime.now().isoformat(), 'imdb_downloaded': imdb_date.isoformat(),
-                   'min_votes': MIN_VOTES, 'popularity_removed': POPULARITY_REMOVED, 'correlation': round(corr, 2), 'items': items},
-                  f, separators=(',', ':'), allow_nan=False)
+    release = datetime.fromtimestamp(letterboxd_file().stat().st_mtime, timezone.utc).date()
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        csv_file = Path(tmp) / 'movies_blended.csv'
+        json_file = Path(tmp) / 'movies_blended.json'
+        d.to_csv(csv_file, index=False)
+        with json_file.open('w') as f:
+            json.dump({'updated': datetime.now().isoformat(), 'imdb_downloaded': imdb_date.isoformat(),
+                       'lb_release': release.isoformat(), 'min_votes': MIN_VOTES,
+                       'popularity_removed': POPULARITY_REMOVED, 'correlation': round(corr, 2), 'items': items},
+                      f, separators=(',', ':'), allow_nan=False)
+        csv_file.replace(Path(OUT) / csv_file.name)
+        json_file.replace(Path(OUT) / json_file.name)
 
 
 if __name__ == '__main__':

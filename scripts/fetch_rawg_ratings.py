@@ -46,10 +46,14 @@ def main():
     key, lock, used = api_key(), threading.Lock(), [0]
     os.makedirs(OUT, exist_ok=True)
 
+    stop = threading.Event()
+
     def get(params):
         # Errors are reported without the URL, which contains the key
         for attempt in range(5):
             with lock:
+                if stop.is_set():
+                    raise SystemExit("RAWG stopped after refusal or rate limit")
                 used[0] += 1
                 if used[0] > MAX_REQUESTS:
                     raise SystemExit('Request limit for one run reached')
@@ -60,7 +64,8 @@ def main():
                 continue
             if r.status_code == 404:   # past the last page
                 return {'results': []}
-            if r.status_code in (401, 403):
+            if r.status_code in (401, 403, 429):
+                stop.set()
                 raise SystemExit(f'RAWG refused the request ({r.status_code})')
             if r.status_code == 200:
                 time.sleep(0.2)
@@ -86,7 +91,15 @@ def main():
         rows = [r for chunk in ex.map(walk, periods()) for r in chunk]
     df = pd.DataFrame(rows).drop_duplicates('rawg_slug')
     df = df[df.ratings_count > 0]
-    df.to_csv(os.path.join(OUT, 'ratings.csv'), index=False)
+    path = os.path.join(OUT, 'ratings.csv')
+    if df.empty or not df.rating.between(0, 5).all():
+        raise ValueError('Invalid RAWG ratings')
+    if os.path.exists(path):
+        old = pd.read_csv(path, usecols=['ratings_count'])
+        if (df.ratings_count >= MIN_RATINGS).sum() < .9 * (old.ratings_count >= MIN_RATINGS).sum():
+            raise ValueError('RAWG coverage dropped more than 10%, keeping saved ratings')
+    df.to_csv(path + '.part', index=False)
+    os.replace(path + '.part', path)
     print(f'{len(df):,} rated games ({(df.ratings_count >= 20).sum():,} with 20+), {used[0]:,} requests')
 
 

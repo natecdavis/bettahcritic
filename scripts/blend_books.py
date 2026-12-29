@@ -26,6 +26,8 @@ Choices (checks run 2026-12-25):
 """
 
 import json
+from pathlib import Path
+import tempfile
 import os
 from datetime import datetime
 
@@ -88,7 +90,6 @@ def main():
           f'{d.hardcover.isna().sum():,} Amazon only, {d.amazon.isna().sum():,} Hardcover only')
     print(f'r on {len(both):,} well-rated books: critics/Hardcover {r[0, 1]:.2f}, critics/Amazon {r[0, 2]:.2f}, '
           f'Hardcover/Amazon {r[1, 2]:.2f}')
-    d.to_csv(os.path.join(OUT, 'books_blended.csv'), index=False)
 
     def val(x, f=str):
         return None if pd.isna(x) else f(x)
@@ -103,9 +104,15 @@ def main():
         'gap': round(b.gap), 'blended_rank': b.blended_rank, 'critic_rank': b.critic_rank,
     } for b in d.itertuples()]
     fetched = datetime.fromtimestamp(os.path.getmtime(HARDCOVER))
-    with open(os.path.join(OUT, 'books_blended.json'), 'w') as f:
-        json.dump({'updated': datetime.now().isoformat(), 'hardcover_downloaded': fetched.isoformat(),
-                   'hardcover_min': HARDCOVER_MIN, 'amazon_min': AMAZON_MIN, 'items': items}, f, separators=(',', ':'), allow_nan=False)
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        csv_file = Path(tmp) / 'books_blended.csv'
+        json_file = Path(tmp) / 'books_blended.json'
+        d.to_csv(csv_file, index=False)
+        with json_file.open('w') as f:
+            json.dump({'updated': datetime.now().isoformat(), 'hardcover_downloaded': fetched.isoformat(),
+                       'hardcover_min': HARDCOVER_MIN, 'amazon_min': AMAZON_MIN, 'items': items}, f, separators=(',', ':'), allow_nan=False)
+        csv_file.replace(Path(OUT) / csv_file.name)
+        json_file.replace(Path(OUT) / json_file.name)
 
 
 if __name__ == '__main__':
