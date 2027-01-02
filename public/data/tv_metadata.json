@@ -1,7 +1,7 @@
 {
   "category": "tv",
-  "updated": "2027-01-01T07:09:49.898390",
-  "total_items": 4477,
+  "updated": "2027-01-02T07:09:12.217183",
+  "total_items": 4478,
   "genres": [
     "Action",
     "Adventure",
@@ -27,14 +27,14 @@
   ],
   "year_range": {
     "min": 1972,
-    "max": 2026
+    "max": 2027
   },
   "model": {
     "label": "TV",
     "coverage_prior": false,
     "excluded_release_types": [],
-    "share_reviews_named_critic": 0.9398943844462188,
-    "hierarchical_variance_explained": 0.07190816869536842,
+    "share_reviews_named_critic": 0.9398871132648917,
+    "hierarchical_variance_explained": 0.06527488872328913,
     "diagnostics": {
       "category": "tv",
       "generated": "2026-11-30T21:01:10",
